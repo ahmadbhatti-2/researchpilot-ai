@@ -1,0 +1,42 @@
+[
+  {
+    "id": "async-vs-sync",
+    "question": "What are the tradeoffs of async Python web frameworks compared to sync ones?",
+    "depth": "quick"
+  },
+  {
+    "id": "vector-db",
+    "question": "How do pgvector, Qdrant and Milvus compare for a small production RAG system?",
+    "depth": "standard"
+  },
+  {
+    "id": "rag-eval",
+    "question": "Which metrics actually catch a bad RAG system in production?",
+    "depth": "standard"
+  },
+  {
+    "id": "langgraph-state",
+    "question": "How should long-running LangGraph agents persist state and resume after a crash?",
+    "depth": "standard"
+  },
+  {
+    "id": "llm-cost",
+    "question": "What controls reduce LLM API cost without hurting answer quality?",
+    "depth": "quick"
+  },
+  {
+    "id": "postgres-vs-sqlite",
+    "question": "When is SQLite enough for a backend, and when does Postgres become necessary?",
+    "depth": "quick"
+  },
+  {
+    "id": "prompt-injection",
+    "question": "How do you defend a web-research agent against prompt injection from fetched pages?",
+    "depth": "deep"
+  },
+  {
+    "id": "citation-verification",
+    "question": "What is a reliable way to verify that a model's citation actually supports its claim?",
+    "depth": "deep"
+  }
+]

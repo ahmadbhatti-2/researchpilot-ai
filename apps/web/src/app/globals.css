@@ -1,0 +1,148 @@
+@import "tailwindcss";
+
+/* One source of truth for color, radius and typography. Every screen uses these tokens,
+   so a change here restyles the whole product instead of 30 hardcoded hex values. */
+@theme {
+  --color-canvas: #f6f7f9;
+  --color-surface: #ffffff;
+  --color-ink: #111827;
+  --color-body: #374151;
+  --color-muted: #6b7280;
+  --color-faint: #9ca3af;
+  --color-line: #e5e7eb;
+  --color-line-strong: #d1d5db;
+  --color-accent: #2f5bea;
+  --color-accent-hover: #2449c8;
+  --color-accent-soft: #eef2ff;
+  --color-success: #157f3d;
+  --color-success-soft: #ecfdf3;
+  --color-warning: #b45309;
+  --color-warning-soft: #fffaeb;
+  --color-danger: #b42318;
+  --color-danger-soft: #fef3f2;
+
+  --font-sans: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, Helvetica, Arial,
+    sans-serif;
+  --font-mono: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, monospace;
+
+  --radius-card: 0.75rem;
+}
+
+@layer base {
+  html {
+    -webkit-text-size-adjust: 100%;
+  }
+
+  body {
+    background-color: var(--color-canvas);
+    color: var(--color-ink);
+    font-family: var(--font-sans);
+    -webkit-font-smoothing: antialiased;
+  }
+
+  /* Keyboard users get a visible ring everywhere; pointer users do not. */
+  :focus-visible {
+    outline: 2px solid var(--color-accent);
+    outline-offset: 2px;
+  }
+
+  ::selection {
+    background: color-mix(in srgb, var(--color-accent) 22%, transparent);
+  }
+}
+
+/* Long reports are the main reading surface. Keep the measure comfortable and the hierarchy
+   clear without pulling in a typography plugin. */
+.prose-report {
+  color: var(--color-body);
+  line-height: 1.75;
+}
+.prose-report > * + * {
+  margin-top: 1rem;
+}
+.prose-report h1 {
+  color: var(--color-ink);
+  font-size: 1.875rem;
+  font-weight: 650;
+  letter-spacing: -0.02em;
+  line-height: 1.25;
+}
+.prose-report h2 {
+  color: var(--color-ink);
+  font-size: 1.375rem;
+  font-weight: 650;
+  letter-spacing: -0.01em;
+  margin-top: 2.25rem;
+  line-height: 1.35;
+}
+.prose-report h3 {
+  color: var(--color-ink);
+  font-size: 1.075rem;
+  font-weight: 600;
+  margin-top: 1.75rem;
+}
+.prose-report p {
+  margin-top: 0.9rem;
+}
+.prose-report ul,
+.prose-report ol {
+  padding-left: 1.4rem;
+}
+.prose-report ul {
+  list-style: disc;
+}
+.prose-report ol {
+  list-style: decimal;
+}
+.prose-report li {
+  margin-top: 0.35rem;
+}
+.prose-report a {
+  color: var(--color-accent);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+.prose-report blockquote {
+  border-left: 3px solid var(--color-line-strong);
+  color: var(--color-muted);
+  padding-left: 1rem;
+}
+.prose-report code {
+  background: var(--color-canvas);
+  border: 1px solid var(--color-line);
+  border-radius: 0.35rem;
+  font-family: var(--font-mono);
+  font-size: 0.875em;
+  padding: 0.1rem 0.3rem;
+}
+.prose-report pre {
+  background: #0f172a;
+  border-radius: 0.65rem;
+  color: #e2e8f0;
+  overflow-x: auto;
+  padding: 1rem;
+}
+.prose-report pre code {
+  background: transparent;
+  border: 0;
+  color: inherit;
+  padding: 0;
+}
+.prose-report table {
+  border-collapse: collapse;
+  font-size: 0.925rem;
+  width: 100%;
+}
+.prose-report th,
+.prose-report td {
+  border: 1px solid var(--color-line);
+  padding: 0.5rem 0.65rem;
+  text-align: left;
+}
+.prose-report th {
+  background: var(--color-canvas);
+  font-weight: 600;
+}
+.prose-report hr {
+  border-color: var(--color-line);
+}

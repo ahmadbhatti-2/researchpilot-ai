@@ -1,0 +1,88 @@
+[project]
+name = "researchpilot-ai"
+version = "0.1.0"
+description = "A source-backed deep research platform built with FastAPI and LangGraph."
+readme = "README.md"
+requires-python = ">=3.12"
+dependencies = [
+    "fastapi>=0.115,<1.0",
+    "uvicorn[standard]>=0.34,<1.0",
+    "pydantic>=2.10,<3.0",
+    "pydantic-settings>=2.7,<3.0",
+    "python-dotenv>=1.0,<2.0",
+    "sqlalchemy[asyncio]>=2.0,<3.0",
+    "alembic>=1.14,<2.0",
+    "asyncpg>=0.30,<1.0",
+    "redis[hiredis]>=5.2,<6.0",
+    "arq>=0.26,<1.0",
+    "langgraph>=0.2,<2.0",
+    "langchain-core>=0.3,<2.0",
+    "langchain-openai>=0.2,<1.0",
+    "langchain-community>=0.3,<1.0",
+    "tavily-python>=0.3,<1.0",
+    "httpx>=0.28,<1.0",
+    "trafilatura>=1.12,<2.0",
+    "sse-starlette>=2.0,<4.0",
+    "python-multipart>=0.0.20,<1.0",
+    "tenacity>=9.0,<10.0",
+    "structlog>=24.0,<26.0",
+    "orjson>=3.10,<4.0",
+    "pyjwt>=2.10,<3.0",
+    "argon2-cffi>=23.1,<26.0",
+]
+
+[dependency-groups]
+dev = [
+    "pytest>=8.3,<9.0",
+    "pytest-asyncio>=0.25,<2.0",
+    "ruff>=0.8,<1.0",
+    "mypy>=1.13,<2.0",
+]
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+# Installs `db`, `app` and `packages` into the venv so the API, the worker and the migrations import
+# the same modules from any working directory.
+packages = ["db", "apps/api/app", "packages"]
+
+[tool.uv]
+package = true
+
+[tool.uv.workspace]
+members = [
+    "apps/api",
+    "packages/research_engine",
+    "packages/research_tools",
+]
+
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+# ECC is vendored third-party tooling, not our code.
+exclude = [".venv", "build", "dist", "ECC", ".run"]
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP"]
+
+[tool.pytest.ini_options]
+testpaths = [
+    "apps/api/app/tests",
+    "packages/research_engine/tests",
+    "packages/research_tools/tests",
+    "tests",
+]
+asyncio_mode = "auto"
+pythonpath = [".", "apps/api"]
+
+[tool.mypy]
+python_version = "3.12"
+strict = true
+exclude = ["^\\.venv/", "^build/", "^dist/"]
+
+# These two ship no py.typed marker, so their calls stay untyped instead of erroring.
+[[tool.mypy.overrides]]
+module = ["tavily.*", "trafilatura.*"]
+ignore_missing_imports = true

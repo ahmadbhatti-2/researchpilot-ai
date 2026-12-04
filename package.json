@@ -1,0 +1,9 @@
+{
+  "name": "researchpilot-ai",
+  "private": true,
+  "scripts": {
+    "dev:web": "pnpm --filter @researchpilot/web dev",
+    "build:web": "pnpm --filter @researchpilot/web build",
+    "typecheck:web": "pnpm --filter @researchpilot/web typecheck"
+  }
+}

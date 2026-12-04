@@ -1,0 +1,39 @@
+# Environment and secrets
+.env
+.env.*
+!.env.example
+
+# Python
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+.coverage
+htmlcov/
+.venv/
+venv/
+dist/
+build/
+*.egg-info/
+
+# Frontend
+node_modules/
+.next/
+out/
+
+# Local tooling
+.uv/
+
+# Extracted page text (regenerate by re-running a job)
+.data/
+
+# Next.js
+next-env.d.ts
+*.tsbuildinfo
+
+# Local run logs (uvicorn/arq/next output)
+.run/
+
+# Vendored third-party skills repo: it has its own .git history, so it is not part of this project.
+ECC/

@@ -1,0 +1,13 @@
+.git
+.venv
+**/__pycache__
+**/.pytest_cache
+**/.ruff_cache
+.data
+.env
+.env.*
+!.env.example
+node_modules
+**/node_modules
+**/.next
+ECC

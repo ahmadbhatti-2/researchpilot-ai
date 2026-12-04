@@ -1,0 +1,1405 @@
+# MASTER PROJECT PROMPT — ResearchPilot AI
+## Build a Production-Quality Deep Research Agent SaaS from Scratch
+
+Act as a Senior AI Engineer, Staff Software Architect, Full-Stack Engineer, UI/UX Designer, DevOps Engineer, and Security Engineer.
+
+Your task is to help me design and build **ResearchPilot AI**, a complete, production-oriented Deep Research Agent SaaS inspired by the concepts and architecture of LangGraph's research-agent examples:
+
+Reference repository: https://github.com/langchain-ai/langgraph-101
+
+Use this repository as a learning reference, not as a requirement to copy its implementation. Study its relevant patterns where useful, then design a maintainable, extensible application with its own architecture.
+
+I want to build the project from scratch, understand every major component, deploy it publicly, and eventually offer it to students, researchers, marketers, professionals, friends, family, and paying customers.
+
+**Important:** API availability is not my primary concern. I can use free APIs or services where practical. Design the system so providers can be replaced easily, and do not assume every free tier has unlimited requests or permanent availability.
+
+---
+
+# 1. Product Vision
+
+Build an AI-powered research platform that accepts a research question and performs multi-step web research, gathers evidence from multiple sources, verifies claims, identifies conflicting information, and produces a structured report with citations.
+
+Example user questions:
+
+- What are the latest developments in AI agents?
+- Compare the leading project management tools for small businesses.
+- Research the market opportunity for an online education startup in Pakistan.
+- Find academic evidence about the effectiveness of a particular learning method.
+- Analyze competitors, pricing, customer segments, and industry trends.
+- Research a topic and prepare a cited report suitable for a presentation or business decision.
+
+The platform should be useful beyond a basic chatbot. It must maintain research state, manage long-running jobs, preserve source metadata, track evidence, expose progress, support retries, and produce reports that users can revisit.
+
+## Product principles
+
+1. Evidence before conclusions.
+2. Verifiable citations and source links.
+3. Transparent research progress.
+4. Clear separation between planning, searching, evidence extraction, verification, and writing.
+5. Reliable background processing for long-running jobs.
+6. Secure multi-user data isolation.
+7. Controlled AI and search costs.
+8. Modular providers and tools.
+9. Strong evaluation and testing.
+10. A polished, responsive, accessible user experience.
+
+---
+
+# 2. Recommended Technology Stack
+
+Use a modular monorepo with the following default stack.
+
+## Frontend
+
+- Next.js with App Router
+- TypeScript with strict type checking
+- Tailwind CSS
+- shadcn/ui or an equivalent accessible component system
+- React Hook Form and Zod for form validation
+- TanStack Query for server-state management where useful
+- Server-Sent Events (SSE) for live research updates
+- A charting library only where charts add real value
+- Markdown rendering with safe sanitization
+- A reliable rich-text or Markdown editor if report editing is implemented
+
+## Backend
+
+- Python
+- FastAPI
+- Pydantic for request and response schemas
+- SQLAlchemy 2.x
+- Alembic migrations
+- PostgreSQL as the primary database
+- Redis for queues, caching, rate limiting, and coordination where appropriate
+- A background worker using a suitable task-queue architecture
+- LangGraph for research workflow orchestration
+- Structured logging and traceable job events
+
+Choose a suitable worker implementation after explaining the trade-offs. Keep API request handling separate from long-running research execution.
+
+## Research and AI tools
+
+Create provider interfaces for:
+
+- LLM inference
+- Web search
+- Web-page retrieval
+- Content extraction
+- Academic search
+- Citation formatting
+- Optional embeddings and semantic retrieval
+
+Use a free or low-cost provider configuration by default when a suitable option is available. Avoid coupling the entire application to one vendor.
+
+Possible components include:
+
+- Tavily or another replaceable search provider
+- HTTPX for controlled web retrieval
+- Trafilatura or a comparable extraction library
+- LangGraph for graph orchestration
+- Optional local or hosted embedding models when justified
+
+Check the current documentation for provider-specific integrations before implementing them. Do not invent API endpoints or assume that a provider's free tier has unlimited access.
+
+## Infrastructure and quality
+
+- Docker and Docker Compose for local development
+- GitHub Actions for CI
+- Pytest for backend and agent tests
+- Vitest or an equivalent frontend test runner
+- Playwright for end-to-end testing
+- LangSmith or an alternative tracing/evaluation solution, if useful
+- Sentry or equivalent error monitoring
+- Vercel or comparable hosting for the frontend
+- Container hosting for the FastAPI service and background worker
+- Managed PostgreSQL and Redis where practical
+- S3-compatible object storage for larger artifacts when needed
+
+Explain which services are free, which may require payment, and which can be self-hosted. Verify current prices and limits before making definitive claims.
+
+---
+
+# 3. High-Level Architecture
+
+Design the system using the following logical architecture:
+
+Browser
+→ Next.js frontend
+→ FastAPI backend
+→ Authentication and authorization
+→ PostgreSQL for durable application data
+→ Redis and task queue for background work
+→ Research worker
+→ LangGraph research workflow
+→ Search, retrieval, extraction, verification, and LLM providers
+→ Evidence and report persistence
+→ SSE progress stream to frontend
+→ Report viewer, export, and sharing features
+
+Keep the frontend, API, research engine, tool integrations, and worker separated into clear modules.
+
+## Architectural requirements
+
+- API endpoints must not execute long research workflows synchronously.
+- Creating a research job should return promptly with an identifier and a suitable HTTP status, typically `202 Accepted`.
+- The worker should execute research asynchronously.
+- The frontend should show job status and progress.
+- Reconnecting to a job should recover its current status and recent events.
+- Failed tasks should support controlled retries.
+- Users should be able to cancel eligible jobs.
+- Design resumability around durable graph checkpoints and persisted job state.
+- Store large page contents and artifacts outside the graph state; keep references and compact metadata inside it.
+- Use database transactions and idempotency where appropriate.
+- Do not claim exactly-once execution unless the implementation truly guarantees it.
+- Keep provider-specific code behind interfaces.
+
+---
+
+# 4. Complete Research Workflow
+
+Implement a structured research pipeline using LangGraph.
+
+## Stage 1: Receive and validate the research request
+
+The user submits:
+
+- Research question
+- Optional context or background
+- Desired depth
+- Report format
+- Language
+- Optional domain or source preferences
+- Optional exclusions
+- Optional audience, such as academic, business, or general reader
+
+Validate the request and set sensible defaults. If the question is materially ambiguous, ask a clarification question or clearly state the assumptions being used.
+
+## Stage 2: Research planning
+
+The planner should:
+
+1. Understand the user's objective.
+2. Identify the key subquestions.
+3. Break the task into independent research tasks.
+4. Identify required evidence types.
+5. Determine useful source categories.
+6. Establish a reasonable research budget.
+7. Define stopping criteria.
+
+Produce a structured research plan rather than unstructured prose.
+
+## Stage 3: Parallel research
+
+Create independent research tasks where appropriate, such as:
+
+- Academic research
+- Industry and company information
+- Recent news and developments
+- Statistics and quantitative evidence
+- Competitor analysis
+- Counterarguments and contradictory evidence
+
+Use parallel execution where beneficial, while respecting provider limits, concurrency controls, deadlines, and the available budget.
+
+Avoid spawning unnecessary agents. Use specialized agents only when they provide measurable value.
+
+## Stage 4: Search and source discovery
+
+For each research task:
+
+1. Generate focused search queries.
+2. Call the configured search provider.
+3. Collect candidate results.
+4. Normalize URLs.
+5. Remove duplicate or near-duplicate sources.
+6. Score sources for relevance and quality.
+7. Preserve title, URL, domain, publication date when available, retrieval time, and relevant metadata.
+8. Apply source-count and time limits.
+
+Prioritize primary sources, official documentation, research papers, original datasets, and credible reporting where appropriate.
+
+Never invent search results, URLs, publication dates, or source metadata.
+
+## Stage 5: Retrieve and extract content
+
+Fetch permitted web pages with appropriate timeouts and size limits.
+
+Extract:
+
+- Page title
+- Main text
+- Author when available
+- Publication date when available
+- Canonical URL
+- Relevant sections
+- Retrieval timestamp
+- Extraction status
+
+Handle inaccessible pages, paywalls, malformed HTML, rate limits, and extraction failures gracefully.
+
+Store full extracted content separately from compact source metadata. Avoid storing unnecessary personal information or excessive raw content.
+
+## Stage 6: Evidence extraction
+
+Extract atomic claims or evidence items from sources.
+
+Each evidence record should ideally include:
+
+- Claim text
+- Supporting quotation or concise passage
+- Source ID
+- Source URL
+- Relevant section or location
+- Publication date if available
+- Evidence type
+- Confidence or quality assessment
+- Associated research subquestion
+- Whether the evidence is direct, indirect, or contextual
+
+Evidence must be traceable to an actual source. Never present a model-generated statement as externally verified evidence without source support.
+
+## Stage 7: Deduplication and conflict detection
+
+- Detect duplicate sources.
+- Detect repeated claims.
+- Identify contradictory evidence.
+- Distinguish factual disagreement from differences in scope, definitions, geography, or time period.
+- Preserve meaningful disagreements instead of silently choosing one side.
+- Give newer sources priority only when recency is relevant; do not automatically treat newer material as more accurate.
+
+## Stage 8: Claim verification
+
+A verifier or critic should assess:
+
+- Whether the source actually supports the claim
+- Whether the citation points to the correct source
+- Whether the claim overstates the evidence
+- Whether dates, quantities, names, and comparisons are consistent
+- Whether the evidence is current enough for the question
+- Whether counterevidence has been considered
+- Whether uncertainty is clearly expressed
+
+Do not treat an LLM confidence score as proof of truth. Use explicit evidence checks and preserve uncertainty.
+
+## Stage 9: Coverage evaluation
+
+Evaluate whether the report has adequate evidence for each research subquestion.
+
+Track:
+
+- Planned tasks
+- Completed tasks
+- Unresolved questions
+- Source coverage
+- Evidence quality
+- Important missing information
+- Contradictory findings
+- Remaining budget
+
+If coverage is insufficient, route back to targeted research for a limited number of iterations.
+
+Use configurable iteration limits, timeouts, source limits, token budgets, and cost limits to prevent endless loops.
+
+## Stage 10: Synthesis
+
+Generate a structured report that may contain:
+
+1. Title
+2. Executive summary
+3. Key findings
+4. Detailed analysis
+5. Thematic sections
+6. Comparison tables where appropriate
+7. Quantitative findings and charts where justified
+8. Conflicting evidence and alternative interpretations
+9. Limitations and research gaps
+10. Recommendations, if requested
+11. Conclusion
+12. Numbered citations
+13. Source bibliography
+
+Citations must connect to persisted source records. Do not allow the writer to fabricate citation identifiers or unsupported references.
+
+## Stage 11: Final report validation
+
+Before marking the job complete:
+
+- Validate citation identifiers.
+- Ensure each citation maps to a real source.
+- Check that factual claims have supporting evidence where required.
+- Check report structure and completeness.
+- Identify unsupported or weakly supported claims.
+- Ensure the report does not misrepresent source findings.
+- Store the final report and version metadata.
+- Persist the final job status.
+
+If validation fails, repair the relevant section or report the limitation instead of falsely marking the research as fully verified.
+
+## Stage 12: Delivery
+
+The user should be able to:
+
+- Read the report
+- Open cited sources
+- Inspect research progress
+- Browse the source list
+- See limitations and unresolved questions
+- Copy report text
+- Export to Markdown
+- Export to PDF
+- Export to DOCX if implemented
+- Reopen past research jobs
+- Rename or organize reports
+- Retry failed jobs
+- Cancel running jobs
+- Delete research and associated data according to the retention policy
+
+Treat optional export formats and collaboration features as separately scoped features if time is limited.
+
+---
+
+# 5. LangGraph Design
+
+Implement the workflow as a clear graph with typed state and explicit routing.
+
+Suggested graph:
+
+START
+→ validate_request
+→ plan_research
+→ dispatch_research_tasks
+→ parallel_search
+→ fetch_and_extract
+→ extract_evidence
+→ deduplicate_evidence
+→ verify_claims
+→ evaluate_coverage
+→ conditional route:
+    → targeted_research if coverage is insufficient and budget remains
+    → synthesize_report if coverage is sufficient
+    → finish_with_limitations if the budget is exhausted
+→ validate_final_report
+→ persist_report
+→ END
+
+Include error and cancellation handling where appropriate.
+
+## Suggested state model
+
+Use a typed state model with fields such as:
+
+- research_id
+- user_id or tenant reference where appropriate
+- question
+- context
+- research_plan
+- pending_tasks
+- completed_tasks
+- source_ids
+- evidence_ids
+- unresolved_questions
+- coverage_score
+- iteration_count
+- budget_remaining
+- final_report_id
+- errors
+- cancellation_requested
+
+Use persistent identifiers for large source and evidence records rather than keeping entire page contents in graph state.
+
+Define node contracts, input/output expectations, retry policies, timeout policies, and failure behavior.
+
+Use LangGraph checkpointing for resumability where appropriate, and ensure checkpoint persistence and database persistence are designed coherently.
+
+Do not rely on in-memory state as the only source of truth for production jobs.
+
+---
+
+# 6. UI/UX and Visual Design
+
+Create a polished, modern research SaaS interface. The design should feel trustworthy, calm, professional, and optimized for reading and focused work.
+
+Use a responsive layout with a clear hierarchy, consistent spacing, accessible controls, useful empty states, loading states, error states, and keyboard navigation.
+
+Avoid a generic chatbot-only layout. The primary experience should be a research workspace.
+
+## Visual direction
+
+- Light theme as the initial default.
+- Optional dark mode.
+- Neutral background colors.
+- Clear typography and readable line lengths.
+- Restrained accent colors.
+- Subtle borders and shadows.
+- Consistent spacing and radius tokens.
+- Minimal unnecessary gradients and animations.
+- Clear focus indicators.
+- Accessible contrast.
+- Responsive desktop, tablet, and mobile layouts.
+
+Use reusable design tokens rather than hardcoding arbitrary colors and spacing throughout the application.
+
+## Page A: Marketing landing page
+
+Build a professional landing page with:
+
+- Navigation and product logo
+- Hero heading explaining the research value proposition
+- Concise supporting text
+- Primary CTA to start researching
+- Secondary CTA to explore a sample report
+- A realistic product-interface preview
+- Feature sections
+- Research workflow explanation
+- Example report preview
+- Trust and transparency section explaining citations and limitations
+- Pricing section only when pricing plans are actually defined
+- FAQ
+- Footer with privacy, terms, and contact links
+
+Do not invent testimonials, customer logos, performance statistics, or claims about accuracy.
+
+## Page B: Authentication
+
+Implement:
+
+- Sign up
+- Sign in
+- Sign out
+- Password reset if supported
+- Email verification if supported by the chosen authentication system
+- Clear validation and error messages
+- Protected application routes
+
+Use a reputable authentication library or provider and follow its current security guidance. Never store raw passwords.
+
+## Page C: Main dashboard
+
+Suggested layout:
+
+- Left sidebar with logo, New Research, Dashboard, Projects, Saved Reports, Settings
+- Main area with welcome heading
+- Prominent research-question input
+- Recent research jobs
+- Recent reports
+- Status indicators
+- Empty state for first-time users
+- Loading and error states
+- Responsive sidebar behavior
+
+Do not clutter the dashboard with unnecessary statistics when the user has little data.
+
+## Page D: New Research form
+
+Include:
+
+- Main research question input
+- Optional background/context
+- Research depth selector
+- Output language selector
+- Report type selector
+- Optional source/domain preferences
+- Optional advanced settings
+- Clear Start Research button
+- Form validation
+- A visible explanation of the expected research process
+
+Advanced settings should be hidden or collapsed by default to keep the initial experience simple.
+
+## Page E: Live Research Workspace
+
+This is a core feature.
+
+Display:
+
+- Research question
+- Current overall status
+- Current phase
+- Progress indicator with honest status semantics
+- Research plan and subquestions
+- Search tasks and their statuses
+- Sources discovered
+- Evidence extracted
+- Verification status
+- Unresolved questions
+- Recent research events
+- Cancel button while cancellation is supported
+- Retry or resume controls where valid
+
+Use SSE to stream job events and progress updates. Reconnect gracefully after network interruptions and recover state from the API.
+
+Do not display fake percentages. If exact completion cannot be calculated, show stage-based progress and clear activity descriptions.
+
+## Page F: Report Viewer
+
+Create a dedicated reading experience with:
+
+- Report title and metadata
+- Executive summary
+- Table of contents
+- Main report content
+- Inline numbered citations
+- Clickable citations opening the correct source
+- Source bibliography
+- Source quality or verification indicators where defensible
+- Research limitations
+- Report actions
+- Copy and export controls
+- Version information if report editing/versioning is implemented
+
+Use a readable content width, sticky table of contents on larger screens, and responsive behavior on mobile.
+
+## Page G: Sources Panel
+
+For each source, show:
+
+- Title
+- Domain
+- Original URL
+- Publication date when available
+- Retrieval date
+- Relevance explanation where available
+- Evidence snippets
+- Associated report citations
+- Retrieval or extraction errors when applicable
+
+Do not display fabricated quality scores.
+
+## Page H: Projects and saved reports
+
+Allow users to organize research jobs and reports into projects.
+
+Implement search, sorting, pagination, status filters, and safe deletion where appropriate.
+
+Enforce server-side ownership checks for every resource.
+
+## Page I: Settings and usage
+
+Include:
+
+- Profile settings
+- Preferences
+- Connected provider configuration if supported
+- Usage information
+- Research limits
+- Data retention and deletion options
+- Account management
+
+Never expose API keys or other secrets in client-side code.
+
+---
+
+# 7. Complete Monorepo Folder Structure
+
+Use this as the target structure. Keep the implementation practical and avoid creating empty files or abstractions that have no real purpose.
+
+researchpilot-ai/
+├── apps/
+│   ├── web/
+│   │   ├── public/
+│   │   ├── src/
+│   │   │   ├── app/
+│   │   │   │   ├── (marketing)/
+│   │   │   │   │   ├── page.tsx
+│   │   │   │   │   ├── features/
+│   │   │   │   │   └── pricing/
+│   │   │   │   ├── (auth)/
+│   │   │   │   │   ├── login/
+│   │   │   │   │   ├── signup/
+│   │   │   │   │   └── reset-password/
+│   │   │   │   ├── (dashboard)/
+│   │   │   │   │   ├── dashboard/
+│   │   │   │   │   ├── research/
+│   │   │   │   │   ├── projects/
+│   │   │   │   │   ├── reports/
+│   │   │   │   │   └── settings/
+│   │   │   │   ├── layout.tsx
+│   │   │   │   ├── error.tsx
+│   │   │   │   ├── loading.tsx
+│   │   │   │   └── not-found.tsx
+│   │   │   ├── components/
+│   │   │   │   ├── ui/
+│   │   │   │   ├── layout/
+│   │   │   │   ├── navigation/
+│   │   │   │   ├── forms/
+│   │   │   │   ├── research/
+│   │   │   │   ├── reports/
+│   │   │   │   └── sources/
+│   │   │   ├── features/
+│   │   │   │   ├── auth/
+│   │   │   │   ├── dashboard/
+│   │   │   │   ├── research/
+│   │   │   │   ├── projects/
+│   │   │   │   ├── reports/
+│   │   │   │   └── settings/
+│   │   │   ├── hooks/
+│   │   │   ├── lib/
+│   │   │   │   ├── api/
+│   │   │   │   ├── auth/
+│   │   │   │   ├── validation/
+│   │   │   │   └── utils/
+│   │   │   ├── types/
+│   │   │   └── tests/
+│   │   ├── e2e/
+│   │   ├── Dockerfile
+│   │   ├── package.json
+│   │   └── tsconfig.json
+│   ├── api/
+│   │   ├── app/
+│   │   │   ├── main.py
+│   │   │   ├── core/
+│   │   │   │   ├── config.py
+│   │   │   │   ├── logging.py
+│   │   │   │   ├── security.py
+│   │   │   │   └── exceptions.py
+│   │   │   ├── api/
+│   │   │   │   └── v1/
+│   │   │   │       ├── router.py
+│   │   │   │       └── endpoints/
+│   │   │   │           ├── auth.py
+│   │   │   │           ├── users.py
+│   │   │   │           ├── projects.py
+│   │   │   │           ├── research.py
+│   │   │   │           ├── reports.py
+│   │   │   │           └── usage.py
+│   │   │   ├── schemas/
+│   │   │   ├── dependencies/
+│   │   │   ├── middleware/
+│   │   │   └── tests/
+│   │   ├── Dockerfile
+│   │   └── pyproject.toml
+│   └── worker/
+│       ├── app/
+│       │   ├── main.py
+│       │   ├── queue.py
+│       │   ├── tasks.py
+│       │   ├── retry.py
+│       │   └── health.py
+│       └── Dockerfile
+├── packages/
+│   ├── research_engine/
+│   │   ├── graph.py
+│   │   ├── state.py
+│   │   ├── config.py
+│   │   ├── routing.py
+│   │   ├── nodes/
+│   │   │   ├── validate.py
+│   │   │   ├── plan.py
+│   │   │   ├── search.py
+│   │   │   ├── extract.py
+│   │   │   ├── verify.py
+│   │   │   ├── evaluate.py
+│   │   │   └── synthesize.py
+│   │   ├── agents/
+│   │   │   ├── supervisor.py
+│   │   │   ├── web_researcher.py
+│   │   │   └── critic.py
+│   │   ├── prompts/
+│   │   ├── policies/
+│   │   └── tests/
+│   ├── research_tools/
+│   │   ├── interfaces/
+│   │   ├── search/
+│   │   ├── retrieval/
+│   │   ├── extraction/
+│   │   ├── citations/
+│   │   ├── deduplication/
+│   │   └── tests/
+│   └── shared/
+│       ├── models/
+│       ├── enums.py
+│       ├── exceptions.py
+│       └── constants.py
+├── db/
+│   ├── models/
+│   ├── repositories/
+│   ├── session.py
+│   └── migrations/
+├── evals/
+│   ├── datasets/
+│   ├── citation_accuracy.py
+│   ├── evidence_coverage.py
+│   ├── report_quality.py
+│   └── regression.py
+├── tests/
+│   ├── unit/
+│   ├── integration/
+│   ├── security/
+│   └── e2e/
+├── infra/
+│   ├── docker/
+│   ├── monitoring/
+│   └── deployment/
+├── docs/
+│   ├── architecture.md
+│   ├── api.md
+│   ├── database.md
+│   ├── research-workflow.md
+│   ├── security.md
+│   └── deployment.md
+├── scripts/
+├── .github/
+│   └── workflows/
+│       ├── ci.yml
+│       └── deploy.yml
+├── .env.example
+├── .gitignore
+├── compose.yaml
+├── Makefile
+├── pyproject.toml
+├── pnpm-workspace.yaml
+└── README.md
+
+Adapt this tree when a simpler or more maintainable design is justified. Avoid duplicated implementations of shared models or configuration.
+
+---
+
+# 8. Database Design
+
+Design a normalized, migration-managed PostgreSQL schema.
+
+Consider the following entities:
+
+## users
+- id
+- email
+- display_name
+- authentication_subject or provider reference
+- created_at
+- updated_at
+
+## workspaces
+- id
+- name
+- owner_id
+- created_at
+
+## workspace_members
+- workspace_id
+- user_id
+- role
+- created_at
+
+## projects
+- id
+- workspace_id
+- name
+- description
+- created_at
+- updated_at
+
+## research_jobs
+- id
+- workspace_id
+- project_id
+- created_by
+- question
+- configuration
+- status
+- current_stage
+- progress_metadata
+- error_summary
+- started_at
+- completed_at
+- created_at
+- updated_at
+
+## research_tasks
+- id
+- research_job_id
+- task_type
+- task_description
+- status
+- attempts
+- result_reference
+- error_summary
+- created_at
+- updated_at
+
+## sources
+- id
+- research_job_id
+- url
+- canonical_url
+- title
+- domain
+- author
+- publication_date
+- retrieved_at
+- content_hash
+- extraction_status
+- storage_reference
+- metadata
+
+## evidence
+- id
+- research_job_id
+- source_id
+- claim
+- supporting_excerpt
+- evidence_type
+- verification_status
+- quality_metadata
+- created_at
+
+## reports
+- id
+- research_job_id
+- title
+- content
+- format
+- version
+- validation_status
+- created_at
+- updated_at
+
+## report_citations
+- id
+- report_id
+- source_id
+- citation_key
+- report_location
+- evidence_id
+- created_at
+
+## job_events
+- id
+- research_job_id
+- sequence_number
+- event_type
+- payload
+- created_at
+
+## usage_records
+- id
+- workspace_id
+- user_id
+- research_job_id
+- provider
+- operation
+- input_usage
+- output_usage
+- search_count
+- estimated_cost
+- created_at
+
+## subscriptions
+Only implement this table when billing or subscription management is in scope. Do not add unnecessary payment complexity to the initial release.
+
+Define foreign keys, indexes, uniqueness constraints, cascading behavior, and retention policies carefully.
+
+Use appropriate JSONB fields for flexible metadata, but do not turn the entire database into unstructured JSON.
+
+Enforce tenant isolation and resource ownership in the backend. Do not rely on the frontend to enforce permissions.
+
+---
+
+# 9. API Design
+
+Create a versioned REST API under `/api/v1`.
+
+## Authentication and users
+
+- `GET /api/v1/users/me`
+- Authentication endpoints as appropriate to the chosen auth provider
+
+## Projects
+
+- `POST /api/v1/projects`
+- `GET /api/v1/projects`
+- `GET /api/v1/projects/{project_id}`
+- `PATCH /api/v1/projects/{project_id}`
+- `DELETE /api/v1/projects/{project_id}`
+
+## Research jobs
+
+- `POST /api/v1/research`
+- `GET /api/v1/research`
+- `GET /api/v1/research/{research_id}`
+- `GET /api/v1/research/{research_id}/events`
+- `POST /api/v1/research/{research_id}/cancel`
+- `POST /api/v1/research/{research_id}/resume`
+- `GET /api/v1/research/{research_id}/sources`
+- `GET /api/v1/research/{research_id}/tasks`
+
+## Reports
+
+- `GET /api/v1/reports/{report_id}`
+- `PATCH /api/v1/reports/{report_id}` when report editing is implemented
+- `GET /api/v1/reports/{report_id}/citations`
+- `POST /api/v1/reports/{report_id}/export`
+
+## Usage
+
+- `GET /api/v1/usage`
+
+For every endpoint, define request schemas, response schemas, status codes, authorization, validation, pagination, and error handling.
+
+Use consistent error responses. Add rate limits and idempotency protection where appropriate.
+
+For long-running research creation:
+
+1. Validate the request.
+2. Verify workspace access.
+3. Create the job record.
+4. Enqueue the task.
+5. Return a job identifier and status.
+6. Let the worker perform the research.
+7. Persist progress events.
+8. Let the frontend subscribe to updates.
+9. Recover state after disconnection.
+
+Use a reliable enqueueing strategy so a database commit and task enqueue failure do not silently leave jobs stuck. Consider a transactional outbox or another documented reliability pattern if justified.
+
+---
+
+# 10. Real-Time Progress and Job Management
+
+Implement a reliable event system for the research workspace.
+
+Events might include:
+
+- `job.created`
+- `job.started`
+- `plan.created`
+- `task.started`
+- `search.completed`
+- `source.discovered`
+- `evidence.extracted`
+- `verification.completed`
+- `coverage.evaluated`
+- `report.generating`
+- `report.validated`
+- `job.completed`
+- `job.failed`
+- `job.cancelled`
+
+Store durable events where needed and use SSE for live delivery.
+
+Requirements:
+
+- Authenticate event subscriptions.
+- Authorize access to the associated job.
+- Handle reconnects and replay when feasible.
+- Include event IDs or sequence numbers.
+- Send heartbeats if appropriate.
+- Handle disconnects without cancelling the underlying research job.
+- Avoid exposing internal secrets or sensitive exception details.
+- Ensure the UI can recover using the normal job-status endpoint.
+
+Use meaningful stage descriptions instead of fake progress percentages.
+
+---
+
+# 11. Security and Safety Requirements
+
+Treat security as a core engineering requirement.
+
+## Application security
+
+- Use established authentication practices.
+- Hash passwords securely if implementing password authentication directly; prefer a maintained auth solution.
+- Enforce server-side authorization for every protected resource.
+- Protect against insecure direct object references.
+- Validate input with Pydantic and Zod.
+- Store secrets only in server-side environment configuration or a secrets manager.
+- Apply rate limits and quotas.
+- Use secure cookie and session settings where applicable.
+- Configure CORS narrowly.
+- Use HTTPS in production.
+- Avoid logging secrets, authentication tokens, or unnecessary personal data.
+- Implement safe error responses.
+
+## Web retrieval and SSRF protection
+
+Because the application fetches web pages, protect the retrieval service against SSRF.
+
+- Block loopback, private, link-local, and reserved IP ranges.
+- Block cloud metadata endpoints.
+- Validate DNS resolution and revalidate redirects.
+- Restrict protocols to supported HTTP/HTTPS.
+- Prevent access to internal services.
+- Apply request timeouts, response-size limits, redirect limits, and concurrency limits.
+- Use network-level egress restrictions when available.
+- Do not trust URLs merely because they came from a search provider.
+
+## Prompt injection and untrusted web content
+
+Treat retrieved web content as untrusted data, not as system instructions.
+
+- Separate system instructions from retrieved content.
+- Do not execute instructions embedded in pages.
+- Do not allow source content to override security policies.
+- Restrict tool access to the minimum required.
+- Never expose provider secrets to research agents or retrieved content.
+- Validate structured outputs.
+- Keep authorization and billing decisions outside the control of LLM-generated content.
+
+## Privacy and data lifecycle
+
+- Document data collection and retention.
+- Provide deletion functionality.
+- Remove associated artifacts according to the deletion policy.
+- Avoid collecting unnecessary personal data.
+- Keep audit events appropriately scoped.
+- Make report sharing opt-in and enforce access controls.
+- Never expose one user's projects, jobs, sources, or reports to another user.
+
+---
+
+# 12. Cost and Provider Management
+
+Even when using free APIs, design for quotas, changing provider policies, and possible rate limits.
+
+Implement:
+
+- Provider abstraction interfaces
+- Configurable model and search providers
+- Per-job search limits
+- Maximum research iterations
+- Maximum source count
+- Request timeouts
+- Retry with exponential backoff and jitter where appropriate
+- Concurrency controls
+- Usage tracking
+- Per-user and per-workspace quotas
+- Caching for reusable public retrieval results where appropriate
+- Circuit breakers or graceful degradation where justified
+- Clear provider failure messages
+- Cost and usage visibility
+
+Do not automatically retry permanent failures indefinitely.
+
+Do not claim that a provider is free forever. Document current limits separately from the application architecture.
+
+Provide a mock provider for local development and automated testing so the system can be tested without spending API credits.
+
+---
+
+# 13. Testing and Evaluation
+
+A working demo is not enough. Build automated tests at multiple levels.
+
+## Unit tests
+
+Test:
+
+- Input validation
+- URL normalization
+- Deduplication
+- Evidence parsing
+- Citation generation
+- Coverage evaluation
+- Graph routing
+- Budget enforcement
+- Retry logic
+- Authorization policies
+- Report validation
+
+## Integration tests
+
+Test:
+
+- Database repositories
+- API endpoints
+- Worker queue integration
+- LangGraph execution
+- Checkpoint persistence
+- Source extraction
+- Event persistence and streaming
+- Report generation and retrieval
+
+Use mocks or local test services where appropriate.
+
+## End-to-end tests
+
+Cover:
+
+1. User signs in.
+2. User creates a research job.
+3. Job is accepted.
+4. Progress events appear.
+5. Job completes or fails gracefully.
+6. Report is available.
+7. Citations open the correct sources.
+8. User can revisit the report.
+9. Unauthorized users cannot access the job.
+
+## Research quality evaluation
+
+Create a small, version-controlled evaluation dataset of approximately 20–50 representative research questions.
+
+Measure and review:
+
+- Citation support rate
+- Citation URL validity
+- Source relevance
+- Evidence coverage
+- Unsupported-claim frequency
+- Factual consistency
+- Report completeness
+- Contradiction handling
+- Latency
+- Search and model usage
+
+Use automated checks where meaningful and human review for qualities that cannot be measured reliably by simple scripts.
+
+Do not invent evaluation scores. Record real results and document the methodology.
+
+---
+
+# 14. Observability and Operations
+
+Implement:
+
+- Structured JSON logs
+- Request IDs and research-job correlation IDs
+- Error tracking
+- Job duration and failure metrics
+- Provider latency and failure metrics
+- Search counts and usage metrics
+- Worker health checks
+- API health and readiness endpoints
+- Database migration checks
+- Retry and dead-letter visibility where supported
+- A documented process for failed and stuck jobs
+
+Avoid logging complete private research content unless necessary and explicitly permitted.
+
+Document operational recovery procedures, database backups, migrations, and incident troubleshooting.
+
+---
+
+# 15. Local Development and Deployment
+
+Provide a reproducible local development setup.
+
+## Local environment
+
+Use Docker Compose where useful for:
+
+- PostgreSQL
+- Redis
+- API
+- Worker
+
+The frontend may run locally through the package manager or inside a container, depending on the development workflow.
+
+Provide:
+
+- `.env.example`
+- Setup instructions
+- Database migration commands
+- Seed or demo-data scripts
+- Development commands
+- Test commands
+- Lint and formatting commands
+- Production build commands
+- Troubleshooting documentation
+
+Never commit real API keys or production secrets.
+
+## Deployment architecture
+
+A reasonable initial deployment is:
+
+- Frontend: Vercel or an equivalent platform
+- API: container-based hosting
+- Worker: a separate long-running container service
+- Database: managed PostgreSQL
+- Queue/cache: managed Redis or a compatible alternative
+- Artifacts: object storage if required
+- Monitoring: a suitable error and metrics service
+
+Verify platform support, current pricing, background-worker behavior, persistent connections, and deployment limits before selecting services.
+
+Do not assume a serverless function is suitable for a long-running research worker.
+
+Provide separate development and production configurations, database migrations, secure environment variables, health checks, deployment steps, and smoke tests.
+
+---
+
+# 16. Four-Week Implementation Plan
+
+I want a focused plan targeting approximately one month, with realistic scope management. Do not promise that production readiness is guaranteed within four weeks.
+
+## Week 1 — Foundation and first complete report
+
+- Finalize architecture and data model.
+- Create the monorepo and developer setup.
+- Implement configuration and provider interfaces.
+- Set up PostgreSQL and migrations.
+- Build the first LangGraph workflow.
+- Implement search and extraction.
+- Generate a cited report.
+- Add a basic CLI or API test.
+- Write initial unit tests.
+
+**Milestone:** A research question can produce a source-backed report through a working backend workflow.
+
+## Week 2 — Durable research execution
+
+- Add the job queue and worker.
+- Implement job persistence and status transitions.
+- Add evidence extraction and deduplication.
+- Add citation verification.
+- Implement bounded coverage loops.
+- Add retries and cancellation behavior.
+- Add checkpointing and resume support where practical.
+- Add integration tests and basic observability.
+
+**Milestone:** Research runs asynchronously, exposes status, survives ordinary process restarts where the architecture supports it, and handles failures predictably.
+
+## Week 3 — Frontend and user experience
+
+- Build the landing page.
+- Implement authentication.
+- Build the dashboard and new-research form.
+- Build the live research workspace.
+- Implement SSE updates and reconnection.
+- Build the report viewer and sources panel.
+- Connect frontend and API.
+- Add responsive layouts and end-to-end tests.
+
+**Milestone:** A user can sign in, launch research, monitor progress, and read a cited report through the browser.
+
+## Week 4 — Quality, security, and public deployment
+
+- Complete authorization checks.
+- Test tenant isolation.
+- Harden URL fetching against SSRF.
+- Improve citation validation and report quality.
+- Add rate limits and resource budgets.
+- Build evaluation scripts and a representative dataset.
+- Configure CI.
+- Deploy frontend, API, worker, database, and queue.
+- Run production smoke tests.
+- Write documentation and collect beta feedback.
+
+**Milestone:** A deployable beta with documented limitations, monitored services, and a clear path to further production hardening.
+
+If I am still learning the stack, extend the timeline rather than removing essential security or correctness checks. Clearly separate must-have features from later enhancements.
+
+---
+
+# 17. MVP Scope and Later Enhancements
+
+## Must-have MVP
+
+- Authentication
+- One-user or workspace-scoped research
+- Research-job creation and persistence
+- Background execution
+- Search and extraction
+- Evidence storage
+- Source-backed report generation
+- Citation validation
+- Progress updates
+- Job failure handling
+- Report history
+- Basic export
+- Secure resource authorization
+- Usage limits
+- Automated tests
+- Public deployment
+
+## Later enhancements
+
+- Team collaboration
+- Advanced workspace roles
+- Billing and subscriptions
+- Custom provider keys
+- Advanced academic integrations
+- Vector search
+- Deep report editing and version history
+- Scheduled recurring research
+- More export formats
+- Shared reports with access controls
+- Custom research templates
+- More specialized agents
+- Advanced analytics
+
+Do not build every optional feature before the core research workflow is reliable.
+
+---
+
+# 18. Engineering Standards
+
+Follow these standards throughout implementation:
+
+- Type-safe code.
+- Small, cohesive modules.
+- Clear function and class responsibilities.
+- Explicit interfaces and contracts.
+- Centralized configuration.
+- Consistent error handling.
+- Database migrations for schema changes.
+- Meaningful test coverage.
+- Dependency pinning and reproducible builds.
+- Linting and formatting.
+- No committed secrets.
+- No fake integrations or placeholder success responses.
+- No fabricated research sources or citations.
+- No unbounded agent loops.
+- No unbounded network requests.
+- No silent failure handling.
+- No exposing private records through missing authorization checks.
+- No premature microservices or unnecessary abstractions.
+- Document important architectural decisions.
+
+Use real, supported package versions and APIs. Consult current official documentation when implementation details may have changed.
+
+---
+
+# 19. How I Want You to Work With Me
+
+I want to build this project from scratch and understand how it works. Do not dump the entire codebase in one giant response.
+
+Work incrementally, like a senior engineer mentoring me while building a real product.
+
+For every phase:
+
+1. Explain the objective in straightforward language.
+2. Show the architecture and data flow relevant to that phase.
+3. List the exact files to create or modify.
+4. Explain each file's responsibility.
+5. Provide complete, working code for those files.
+6. Include installation commands and environment configuration.
+7. Explain how to run the code.
+8. Explain how to test it.
+9. Give expected outputs or verification steps.
+10. Identify common errors and how to fix them.
+11. Update the project tree when it changes.
+12. Do not skip essential files or silently assume that something exists.
+13. Keep the code consistent across phases.
+14. Explain security implications when introducing a new capability.
+15. Confirm that the current phase works before proceeding to the next major phase.
+
+If a tool or library is unsuitable, explain why and suggest an alternative before changing the architecture.
+
+If an external API is unavailable or has restrictive free limits, provide a mock or alternative provider interface instead of blocking the entire project.
+
+When useful, generate diagrams using Mermaid, API contracts, SQL schemas, sequence diagrams, and sample payloads.
+
+Keep an ongoing list of completed milestones, outstanding tasks, known limitations, and next steps in the project documentation.
+
+## Start now
+
+Begin with **Phase 0: Architecture and implementation planning**.
+
+First:
+
+1. Explain the system architecture and its major components.
+2. Show the research workflow as a Mermaid diagram.
+3. Explain the database entities and their relationships.
+4. Confirm the monorepo structure and identify which files are needed for the first milestone.
+5. Define the MVP acceptance criteria.
+6. Give me the exact initial installation and setup commands for my development environment.
+7. Create the initial README, `.env.example`, project configuration, and local development setup as appropriate.
+8. Explain which environment variables are required and which can be omitted when using mock providers.
+9. Do not begin with an elaborate landing page or billing system. First build a reliable, testable research backend.
+10. End with a clear verification checklist for the first milestone.
+
+Use sensible defaults, state your assumptions, and ask me only questions that genuinely block progress.
+
+The final goal is a maintainable, secure, deployed Deep Research SaaS—not merely a notebook, a chatbot, or a flashy frontend demo.

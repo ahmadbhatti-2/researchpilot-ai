@@ -1,0 +1,77 @@
+# Runs on every push and pull request: backend lint, types, tests against real
+# Postgres and Redis, and a typecheck of the Next.js app. Everything here is the
+# same command the Makefile runs locally.
+
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  backend:
+    runs-on: ubuntu-latest
+    env:
+      DATABASE_URL: postgresql+asyncpg://researchpilot:researchpilot@localhost:5432/researchpilot
+      REDIS_URL: redis://localhost:6379/0
+      SECRET_KEY: ci-secret-key-not-used-in-production
+    services:
+      db:
+        image: postgres:16
+        env:
+          POSTGRES_USER: researchpilot
+          POSTGRES_PASSWORD: researchpilot
+          POSTGRES_DB: researchpilot
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U researchpilot -d researchpilot"
+          --health-interval 5s --health-timeout 3s --health-retries 10
+      redis:
+        image: redis:7-alpine
+        ports: ["6379:6379"]
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 5s --health-timeout 3s --health-retries 10
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: astral-sh/setup-uv@v5
+        with:
+          enable-cache: true
+
+      - run: uv sync --frozen
+
+      - name: Migrations apply on an empty database
+        run: uv run alembic upgrade head
+
+      - name: Lint
+        run: uv run ruff check .
+
+      - name: Typecheck
+        run: uv run mypy -p packages.research_tools -p packages.research_engine
+
+      - name: Tests
+        run: uv run pytest -q
+
+  web:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 9
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - run: pnpm install --frozen-lockfile
+
+      - run: pnpm typecheck:web

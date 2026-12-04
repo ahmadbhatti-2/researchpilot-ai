@@ -1,0 +1,78 @@
+# Local development infrastructure.
+# The API and worker run on the host (`uv run uvicorn` / `uv run arq`) and connect to these services.
+# Compose can also run api + worker; see the commented services at the bottom.
+
+name: researchpilot
+
+services:
+  db:
+    image: postgres:16
+    # Credentials come from .env so the container and DATABASE_URL cannot drift apart.
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-researchpilot}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-researchpilot}
+      POSTGRES_DB: ${POSTGRES_DB:-researchpilot}
+    ports:
+      # 5433 on the host: a native PostgreSQL service often already owns 5432.
+      - "5433:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-researchpilot} -d ${POSTGRES_DB:-researchpilot}"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    restart: unless-stopped
+
+  redis:
+    image: redis:7-alpine
+    command: ["redis-server", "--appendonly", "yes"]
+    ports:
+      - "6379:6379"
+    volumes:
+      - redisdata:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    restart: unless-stopped
+
+  # api:
+  #   build:
+  #     context: .
+  #     dockerfile: apps/api/Dockerfile
+  #   env_file: .env
+  #   environment:
+  #     DATABASE_URL: postgresql+asyncpg://researchpilot:researchpilot@db:5432/researchpilot
+  #     REDIS_URL: redis://redis:6379/0
+  #   ports:
+  #     - "8000:8000"
+  #   depends_on:
+  #     db:
+  #       condition: service_healthy
+  #     redis:
+  #       condition: service_healthy
+  #   healthcheck:
+  #     test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/readyz')"]
+  #     interval: 10s
+  #     timeout: 5s
+  #     retries: 5
+  #
+  # worker:
+  #   build:
+  #     context: .
+  #     dockerfile: apps/worker/Dockerfile
+  #   env_file: .env
+  #   environment:
+  #     DATABASE_URL: postgresql+asyncpg://researchpilot:researchpilot@db:5432/researchpilot
+  #     REDIS_URL: redis://redis:6379/0
+  #   depends_on:
+  #     db:
+  #       condition: service_healthy
+  #     redis:
+  #       condition: service_healthy
+
+volumes:
+  pgdata:
+  redisdata:
