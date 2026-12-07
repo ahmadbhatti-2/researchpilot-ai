@@ -255,7 +255,9 @@ async def extract_evidence(state: ResearchState, deps: PipelineDeps) -> dict[str
                             text=window,
                             limit=settings.evidence_per_source,
                         ),
-                        max_tokens=1600,
+                        # Reasoning models spend part of the budget before writing the JSON; at
+                        # 1600 they answered empty often enough to lose whole pages.
+                        max_tokens=settings.evidence_max_tokens,
                     )
                 except LLMProviderError as exc:
                     # Small models occasionally answer with nothing on a long prompt, so the second

@@ -56,6 +56,7 @@ class EngineSettings(BaseSettings):
     evidence_max_sources: int = 8
     evidence_per_source: int = 4
     evidence_context_chars: int = 9_000
+    evidence_max_tokens: int = 4_000
     evidence_concurrency: int = 2
 
     # Claim verification. One critic call per source page, with a hard cap on how much evidence a
