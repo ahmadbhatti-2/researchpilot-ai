@@ -6,7 +6,11 @@ from types import SimpleNamespace
 from typing import Any
 from uuid import UUID, uuid4
 
-from packages.research_engine.nodes.synthesize import _format_conflicts, _format_sources
+from packages.research_engine.nodes.synthesize import (
+    _ensure_limitations,
+    _format_conflicts,
+    _format_sources,
+)
 
 
 def evidence(
@@ -77,3 +81,18 @@ def test_disagreement_is_written_once_with_both_sides() -> None:
 
 def test_no_disagreement_says_so() -> None:
     assert _format_conflicts([], {}) == "(none detected)"
+
+
+def test_missing_limitations_section_is_added_before_the_conclusion() -> None:
+    body = "## Key Findings\n\nA fact [1].\n\n## Conclusion\n\nIt matters [1]."
+
+    fixed = _ensure_limitations(body, ["example.com: page text was missing from storage"])
+
+    assert fixed.index("## Limitations and Research Gaps") < fixed.index("## Conclusion")
+    assert "page text was missing" in fixed
+
+
+def test_existing_limitations_section_is_left_alone() -> None:
+    body = "## Key Findings\n\nA fact [1].\n\n## Limitations and Research Gaps\n\nOnly two sources."
+
+    assert _ensure_limitations(body, []) == body

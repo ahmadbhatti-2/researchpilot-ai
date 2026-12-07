@@ -46,6 +46,23 @@ def test_paraphrase_falls_back_to_the_pages_own_sentence() -> None:
     )
 
 
+def test_quote_from_a_long_paragraph_is_found() -> None:
+    """A punctuation-free block is one "sentence" over the length cap; a window of it is still a
+    verbatim quote, so the page must not be dropped."""
+    paragraph = " ".join(
+        f"Section {i} covers the deployment notes for the governed retrieval pipeline in detail"
+        for i in range(18)
+    )
+
+    quote = verbatim_quote(
+        "Section 12 covers the deployment notes for the governed retrieval pipeline", paragraph
+    )
+
+    assert quote is not None
+    assert quote in paragraph
+    assert len(quote) <= 600
+
+
 def test_unrelated_excerpt_has_no_fallback() -> None:
     assert verbatim_quote("Kubernetes autoscaling reduced our cloud bill by half", PAGE) is None
 

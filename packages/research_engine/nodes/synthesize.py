@@ -19,6 +19,7 @@ can hallucinate is not a bibliography.
 
 from __future__ import annotations
 
+import re
 from typing import Any
 
 from sqlalchemy import select
@@ -127,6 +128,29 @@ def _format_conflicts(rows: list[Evidence], number_by_source: dict[Any, int]) ->
     return "\n".join(lines) if lines else "(none detected)"
 
 
+LIMITATIONS_HEADING = re.compile(r"^#{1,3}.*\blimitations?\b", re.IGNORECASE | re.MULTILINE)
+CONCLUSION_HEADING = re.compile(r"^#{1,3}\s*(conclusion|closing)", re.IGNORECASE | re.MULTILINE)
+DEFAULT_LIMITATION = (
+    "- The retrieved sources did not answer every part of the question; the findings above are "
+    "limited to the cited sources."
+)
+
+
+def _ensure_limitations(body: str, notes: list[str]) -> str:
+    """A report without a limitations section is not finished: the section is added when the model
+    forgets it, from the retrieval problems the pipeline actually hit (never invented caveats)."""
+    if LIMITATIONS_HEADING.search(body):
+        return body
+
+    lines = [f"- {note}" for note in notes] or [DEFAULT_LIMITATION]
+    section = "## Limitations and Research Gaps\n\n" + "\n".join(lines)
+    closing = CONCLUSION_HEADING.search(body)
+    if closing:
+        head = body[: closing.start()].rstrip()
+        return f"{head}\n\n{section}\n\n{body[closing.start() :].lstrip()}"
+    return f"{body.rstrip()}\n\n{section}"
+
+
 def _split_title(markdown: str, question: str) -> tuple[str, str]:
     lines = markdown.splitlines()
     if lines and lines[0].lstrip().startswith("#"):
@@ -223,7 +247,8 @@ async def synthesize_report(state: ResearchState, deps: PipelineDeps) -> dict[st
         system=SYNTH_SYSTEM, prompt=prompt, max_tokens=deps.settings.llm_max_tokens
     )
     title, rest = _split_title(body, state["question"])
-    markdown = f"# {title}\n\n{rest.strip()}\n\n{_bibliography(list(rows))}\n"
+    rest = _ensure_limitations(rest.strip(), limitations)
+    markdown = f"# {title}\n\n{rest}\n\n{_bibliography(list(rows))}\n"
 
     return {
         "report_title": title[:300],

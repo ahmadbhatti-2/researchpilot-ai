@@ -20,6 +20,7 @@ from __future__ import annotations
 
 import asyncio
 import re
+from collections.abc import Iterator
 from typing import Any
 from uuid import UUID
 
@@ -97,6 +98,32 @@ def _numbers(text: str) -> set[str]:
     return set(_NUMBER.findall(normalize_for_match(text)))
 
 
+def _candidate_quotes(page_text: str) -> Iterator[str]:
+    """Every substring of the page a quote is allowed to come from: whole sentences, and a window
+    of the text for paragraphs that carry no full stop at all.
+
+    Without the second half a single punctuation-free block (a table dump, a long caption) is one
+    "sentence" longer than `MAX_EXCERPT_CHARS`, so it is skipped and the page yields no evidence.
+    """
+    for sentence in _SENTENCE_BREAK.split(page_text):
+        candidate = sentence.strip()
+        if len(candidate) <= MAX_EXCERPT_CHARS:
+            yield candidate
+            continue
+        step = MAX_EXCERPT_CHARS - 100
+        start = 0
+        while start < len(candidate):
+            window = candidate[start : start + MAX_EXCERPT_CHARS]
+            # A quote must not start or end mid-word; trim the overlapping window to word edges.
+            if start and " " in window:
+                window = window[window.index(" ") :]
+            if start + MAX_EXCERPT_CHARS < len(candidate) and " " in window:
+                window = window[: window.rindex(" ")]
+            if len(window) >= MIN_EXCERPT_CHARS:
+                yield window.strip()
+            start += step
+
+
 def verbatim_quote(excerpt: str, page_text: str, *, min_overlap: float = 0.6) -> str | None:
     """Return a quote that really exists in the page, or `None`.
 
@@ -114,7 +141,7 @@ def verbatim_quote(excerpt: str, page_text: str, *, min_overlap: float = 0.6) ->
 
     best: str | None = None
     best_score = 0.0
-    for sentence in _SENTENCE_BREAK.split(page_text):
+    for sentence in _candidate_quotes(page_text):
         candidate = sentence.strip()
         if not (MIN_EXCERPT_CHARS <= len(candidate) <= MAX_EXCERPT_CHARS):
             continue
@@ -208,6 +235,12 @@ async def extract_evidence(state: ResearchState, deps: PipelineDeps) -> dict[str
         half = text[: max(2000, len(full_window) // 2)]
         if len(half) < len(full_window):
             attempts.append(half)
+        # Fetch pipelines keep the navigation and cookie banners, which sit at the top; a window
+        # from the middle of the page is the last chance to reach the actual article body.
+        if len(text) > len(full_window):
+            middle = text[len(text) // 3 : len(text) // 3 + settings.evidence_context_chars]
+            if middle and middle not in attempts:
+                attempts.append(middle)
 
         problem = "evidence could not be extracted"
         for window in attempts:
