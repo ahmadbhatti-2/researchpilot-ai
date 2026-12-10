@@ -47,7 +47,7 @@ uv run alembic upgrade head
 
 # 4. API, worker and web (each in its own terminal)
 uv run uvicorn app.main:app --reload --app-dir apps/api --port 8000
-uv run arq app.worker.WorkerSettings --watch apps/worker
+cd apps/worker && uv run --project .. arq app.worker.WorkerSettings
 pnpm --filter web dev
 ```
 
@@ -93,6 +93,21 @@ uv run python -m evals.regression --write-baseline   # then drop the flag to com
 
 The `Makefile` wraps the same commands (`make help`). The eval scripts live in `evals/` and read
 `DATABASE_URL`, so they score real stored reports instead of fixtures.
+
+## Does it actually work
+
+115 tests cover unit, integration, security and end-to-end paths. The evals run against real jobs in
+the database, so they measure the product and not a fixture:
+
+| Signal | Before | Now |
+| --- | --- | --- |
+| Evidence coverage (fetched pages that yielded a quote) | 0.375 | 0.783 |
+| Citations that resolve to a stored source | 1.000 | 1.000 |
+| Reports passing every structural check | - | 0.944 |
+
+These numbers come from a small sample (three finished jobs on the Groq free tier), so treat them as
+a regression guard rather than a benchmark. `evals/regression.py` keeps the last accepted values and
+fails when a change makes them worse.
 
 ## Layout
 
