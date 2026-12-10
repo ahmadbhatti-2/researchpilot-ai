@@ -122,7 +122,7 @@ class OpenAICompatibleLLM(LLMProvider):
             # is kept in the message. The vendor body (and any key echo in it) is not.
             code = getattr(exc, "status_code", None)
             failed = getattr(exc, "response", None)
-            quota = _daily_quota_message(failed)
+            quota = _daily_quota_message(failed, self.name)
             if quota:
                 raise LLMProviderError(quota, retryable=False) from exc
             permanent = code in (401, 403, 404) or "invalid api key" in str(exc).lower()
@@ -167,7 +167,7 @@ def _finish_reason(response: object) -> str | None:
     return str(reason) if reason else None
 
 
-def _daily_quota_message(response: object | None) -> str | None:
+def _daily_quota_message(response: object | None, provider: str = "openrouter") -> str | None:
     """A clear, actionable sentence when the free daily budget is gone, else None.
 
     Retrying this is pointless and the raw `HTTP 429` tells the user nothing, so the wait deadline
@@ -189,7 +189,9 @@ def _daily_quota_message(response: object | None) -> str | None:
             when = f"; resets {moment:%Y-%m-%d %H:%M} UTC"
         except (TypeError, ValueError):
             when = ""
-    return f"daily free-model limit reached{when} (add OpenRouter credits or switch LLM_MODEL)"
+    return (
+        f"daily free-model limit reached{when} ({provider} quota: add credits or switch LLM_MODEL)"
+    )
 
 
 def _header(response: object | None, name: str) -> str | None:

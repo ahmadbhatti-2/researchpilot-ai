@@ -7,15 +7,33 @@ settings object. Every limit here exists to stop a job from burning infinite cre
 from __future__ import annotations
 
 from pathlib import Path
+from typing import Any
 
-from pydantic import SecretStr
+from pydantic import SecretStr, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
 
 
+def _is_blank(value: object) -> bool:
+    """Empty or whitespace-only text: what an unfilled template line leaves behind."""
+    return isinstance(value, str) and not value.strip()
+
+
 class EngineSettings(BaseSettings):
     model_config = SettingsConfigDict(env_file=PROJECT_ROOT / ".env", extra="ignore")
+
+    @model_validator(mode="before")
+    @classmethod
+    def _blank_means_default(cls, data: Any) -> Any:
+        """`LLM_API_KEY=` in a `.env` file is a placeholder, not a value.
+
+        Without this a half-filled `.env` overrides a good default with an empty string, which turns
+        an untouched template line into a startup failure.
+        """
+        if not isinstance(data, dict):
+            return data
+        return {key: value for key, value in data.items() if not _is_blank(value)}
 
     llm_provider: str = "openrouter"
     # Free on OpenRouter, so a fresh checkout runs without credits. Swap for a paid model for
@@ -40,6 +58,11 @@ class EngineSettings(BaseSettings):
     max_sources_per_job: int = 20
     search_concurrency: int = 3
     snippet_chars: int = 1200
+    # The writer's source list is capped near this size so one request stays inside a small
+    # per-minute token ceiling (Groq's free tier answers HTTP 413 above 8K tokens *per request*,
+    # which includes the reserved answer). Raise it on a paid plan; quotes are never cut, only the
+    # search snippets of pages that produced no evidence.
+    synth_prompt_chars: int = 11_000
 
     # Fetching. Every limit exists so one hostile or broken page cannot stall a job.
     fetch_enabled: bool = True
@@ -53,7 +76,9 @@ class EngineSettings(BaseSettings):
 
     # Evidence extraction. More claims than this per page is noise, not depth.
     evidence_enabled: bool = True
-    evidence_max_sources: int = 8
+    # Matches `max_sources_per_job`: a page we paid to fetch should not be dropped before it can
+    # leave a claim, which is exactly what a lower cap did. Lower it to cut spend, not quality.
+    evidence_max_sources: int = 20
     evidence_per_source: int = 4
     evidence_context_chars: int = 9_000
     evidence_max_tokens: int = 4_000

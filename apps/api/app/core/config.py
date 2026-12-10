@@ -2,16 +2,29 @@ from __future__ import annotations
 
 from functools import lru_cache
 from pathlib import Path
-from typing import Literal
+from typing import Any, Literal
 
-from pydantic import Field, SecretStr
+from pydantic import Field, SecretStr, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 PROJECT_ROOT = Path(__file__).resolve().parents[4]
 
 
+def _is_blank(value: object) -> bool:
+    """Empty or whitespace-only text: what an unfilled template line leaves behind."""
+    return isinstance(value, str) and not value.strip()
+
+
 class Settings(BaseSettings):
     model_config = SettingsConfigDict(env_file=PROJECT_ROOT / ".env", extra="ignore")
+
+    @model_validator(mode="before")
+    @classmethod
+    def _blank_means_default(cls, data: Any) -> Any:
+        """`SECRET_KEY=` in a `.env` file should fall back to the default, not become ""."""
+        if not isinstance(data, dict):
+            return data
+        return {key: value for key, value in data.items() if not _is_blank(value)}
 
     app_env: Literal["development", "test", "production"] = "development"
     log_level: str = "INFO"
@@ -20,7 +33,7 @@ class Settings(BaseSettings):
     refresh_token_days: int = 30
 
     database_url: str = Field(
-        default="postgresql+asyncpg://researchpilot:researchpilot@localhost:5432/researchpilot"
+        default="postgresql+asyncpg://researchpilot:researchpilot@localhost:5433/researchpilot"
     )
     redis_url: str = "redis://localhost:6379/0"
 

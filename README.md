@@ -26,7 +26,7 @@ so the browser can follow progress over SSE and a cancelled job really stops.
 | API | FastAPI, async SQLAlchemy 2.0, JWT auth, SSE events |
 | Worker | ARQ (Redis queue), runs the LangGraph pipeline |
 | Database | PostgreSQL 16 (Alembic migrations) |
-| Providers | OpenRouter or any OpenAI-compatible LLM, Tavily search |
+| Providers | OpenRouter, Groq or any OpenAI-compatible LLM, Tavily search |
 | Web | Next.js App Router, TypeScript, Tailwind |
 
 ## Quickstart
@@ -61,7 +61,7 @@ All settings live in `.env`; `.env.example` documents every key.
 | --- | --- |
 | `DATABASE_URL` | Must use the `asyncpg` driver; port is the host port from `compose.yaml` |
 | `REDIS_URL` | Queue for the worker |
-| `LLM_PROVIDER` / `LLM_MODEL` / `LLM_API_KEY` | `openrouter` (default) or any OpenAI-compatible endpoint via `LLM_BASE_URL` |
+| `LLM_PROVIDER` / `LLM_MODEL` / `LLM_API_KEY` | `openrouter` (default), `groq`, or any OpenAI-compatible endpoint via `LLM_BASE_URL` |
 | `LLM_MAX_ATTEMPTS`, `LLM_RETRY_BASE_SECONDS`, `LLM_RETRY_MAX_SECONDS` | Retry policy for rate-limited model calls |
 | `SEARCH_PROVIDER` / `SEARCH_API_KEY` | `tavily` |
 | `CORS_ORIGINS` | Comma-separated; never `*` together with credentials |
@@ -69,6 +69,12 @@ All settings live in `.env`; `.env.example` documents every key.
 The default model is a free OpenRouter model, so a fresh checkout runs without credits. A free account
 has a daily request budget: when it is gone the job fails with a clear message instead of retrying for
 minutes, and a paid model or credits are the fix.
+
+Groq is the other zero-cost option: `LLM_PROVIDER=groq` with `LLM_MODEL=openai/gpt-oss-120b` needs no
+card and no base URL (the adapter knows Groq's endpoint). Its free tier is much tighter - 8K tokens
+*per request* and 200K per day - so a single request over that ceiling is answered with HTTP 413.
+`SYNTH_PROMPT_CHARS` (default 11000) keeps the writer's source list under it, and a blank key never
+breaks startup: the worker starts and the job fails with a clear message when a model is actually used.
 
 ## Development commands
 

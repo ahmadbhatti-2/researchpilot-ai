@@ -73,37 +73,83 @@ def _format_sources(
     snippet_chars: int,
     evidence_by_source: dict[Any, list[Evidence]] | None = None,
     corroboration: dict[Any, list[int]] | None = None,
+    budget_chars: int | None = None,
 ) -> str:
+    """The numbered source list the writer may cite.
+
+    `budget_chars` keeps the whole block inside the model's per-request ceiling (Groq's free tier
+    answers HTTP 413 above 8K tokens *per request*, answer included). Every citation number is
+    always kept, because a missing number would break the report; the text under it is shortened
+    instead - first the search snippets, then the quote excerpts.
+    """
     evidence_by_source = evidence_by_source or {}
     corroboration = corroboration or {}
-    lines: list[str] = []
+
+    heads: list[str] = []
+    snippets: list[str] = []
     for index, row in enumerate(rows, start=1):
-        snippet = str((row.source_metadata or {}).get("snippet", ""))[:snippet_chars]
         published = row.publication_date.isoformat() if row.publication_date else "unknown"
-        quotes = evidence_by_source.get(row.id) or []
-        if quotes:
-            parts: list[str] = []
-            for item in quotes:
-                also = corroboration.get(item.id) or []
-                # Two sources making the same claim is stronger evidence, so it is said once and
-                # attributed instead of repeated as a second finding.
-                suffix = f" (also stated by {', '.join(f'[{n}]' for n in also)})" if also else ""
-                parts.append(
-                    f"    - [{item.verification_status}] ({item.evidence_type}) "
-                    f"{item.claim}{suffix}\n      quote: {item.supporting_excerpt}"
-                )
-            body = "\n".join(parts)
-            evidence_block = f"    evidence:\n{body}"
-        else:
-            evidence_block = "    evidence: none (search snippet only)"
-        lines.append(
+        heads.append(
             f"[{index}] {row.title or row.canonical_url}\n"
             f"    url: {row.canonical_url}\n"
             f"    published: {published}\n"
-            f"    excerpt: {snippet}\n"
-            f"{evidence_block}"
         )
+        snippets.append(str((row.source_metadata or {}).get("snippet", ""))[:snippet_chars])
+
+    quotes_per_row = [evidence_by_source.get(row.id) or [] for row in rows]
+    no_quote = [index for index, quotes in enumerate(quotes_per_row) if not quotes]
+    blocks = [
+        _format_evidence(quotes, corroboration) for quotes in quotes_per_row
+    ]
+
+    allowance = snippet_chars
+    excerpt_ratio = 1.0
+    if budget_chars is not None:
+        fixed = sum(len(head) for head in heads) + sum(len(block) for block in blocks)
+        snippet_total = sum(min(len(snippets[i]), allowance) for i in no_quote)
+        over = fixed + snippet_total - budget_chars
+        if over > 0 and no_quote:
+            # Snippets are the cheapest text to lose: the quote above them says the same things.
+            # A very large source list can leave no room at all, and a citation number is worth
+            # more than the paragraph under it.
+            allowance = max(0, (budget_chars - fixed) // len(no_quote))
+            over = fixed + allowance * len(no_quote) - budget_chars
+        excerpt_chars = sum(
+            len(item.supporting_excerpt) for quotes in quotes_per_row for item in quotes
+        )
+        if over > 0 and excerpt_chars:
+            excerpt_ratio = max(0.15, (excerpt_chars - over) / excerpt_chars)
+            blocks = [
+                _format_evidence(quotes, corroboration, excerpt_ratio) for quotes in quotes_per_row
+            ]
+
+    lines: list[str] = []
+    for index in range(len(rows)):
+        snippet = snippets[index][:allowance] if not quotes_per_row[index] else ""
+        excerpt_line = f"    excerpt: {snippet}\n" if snippet else ""
+        lines.append(f"{heads[index]}{excerpt_line}{blocks[index]}")
     return "\n".join(lines)
+
+
+def _format_evidence(
+    quotes: list[Evidence], corroboration: dict[Any, list[int]], excerpt_ratio: float = 1.0
+) -> str:
+    if not quotes:
+        return "    evidence: none (search snippet only)"
+    parts: list[str] = []
+    for item in quotes:
+        also = corroboration.get(item.id) or []
+        # Two sources making the same claim is stronger evidence, so it is said once and credited
+        # instead of repeated as a second finding.
+        suffix = f" (also stated by {', '.join(f'[{n}]' for n in also)})" if also else ""
+        excerpt = item.supporting_excerpt
+        if excerpt_ratio < 1.0:
+            excerpt = excerpt[: max(80, int(len(excerpt) * excerpt_ratio))]
+        parts.append(
+            f"    - [{item.verification_status}] ({item.evidence_type}) "
+            f"{item.claim}{suffix}\n      quote: {excerpt}"
+        )
+    return "    evidence:\n" + "\n".join(parts)
 
 
 def _format_conflicts(rows: list[Evidence], number_by_source: dict[Any, int]) -> str:
@@ -234,7 +280,11 @@ async def synthesize_report(state: ResearchState, deps: PipelineDeps) -> dict[st
         question=state["question"],
         subquestions="\n".join(f"- {q}" for q in subquestions) or "- (none)",
         sources=_format_sources(
-            list(rows), deps.settings.snippet_chars, evidence_by_source, corroboration
+            list(rows),
+            deps.settings.snippet_chars,
+            evidence_by_source,
+            corroboration,
+            budget_chars=deps.settings.synth_prompt_chars,
         ),
         conflicts=_format_conflicts(canonical, number_by_source),
     )

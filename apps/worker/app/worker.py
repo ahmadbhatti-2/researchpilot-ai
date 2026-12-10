@@ -14,22 +14,23 @@ a request or a serverless function.
 
 from __future__ import annotations
 
-from functools import partial
 from pathlib import Path
 from typing import Any
 
-from app.queue import build_database, build_engine_settings, build_page_store
+from app.queue import (
+    build_database,
+    build_engine_settings,
+    build_llm,
+    build_page_store,
+    build_search,
+)
 from app.tasks import run_research
 from arq.connections import RedisSettings
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 from db.session import Database
-from packages.research_tools.providers import (
-    build_llm_provider,
-    build_page_fetcher,
-    build_search_provider,
-)
-from packages.shared.metering import MeteredSearch, UsageMeter
+from packages.research_tools.providers import build_page_fetcher
+from packages.shared.metering import UsageMeter
 
 PROJECT_ROOT = Path(__file__).resolve().parents[3]
 
@@ -64,19 +65,9 @@ async def startup(ctx: dict[str, Any]) -> None:
         output_price_per_million=settings.llm_price_output_per_million,
     )
     ctx["usage"] = meter
-    ctx["search"] = MeteredSearch(
-        build_search_provider(settings.search_provider, settings.search_key), meter
-    )
-    ctx["llm"] = build_llm_provider(
-        settings.llm_provider,
-        settings.llm_key,
-        model=settings.llm_model,
-        base_url=settings.llm_url,
-        max_attempts=settings.llm_max_attempts,
-        retry_base_seconds=settings.llm_retry_base_seconds,
-        retry_max_seconds=settings.llm_retry_max_seconds,
-        on_usage=partial(meter.record_llm, settings.llm_provider),
-    )
+    # A missing key must not stop the worker from starting: the job that needs it fails clearly.
+    ctx["search"] = build_search(ctx)
+    ctx["llm"] = build_llm(ctx)
     ctx["pages"] = build_page_store(settings)
     ctx["fetcher"] = build_page_fetcher(
         timeout_seconds=settings.fetch_timeout_seconds,
