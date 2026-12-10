@@ -7,6 +7,34 @@ writes a report with numbered citations that each point at a stored source.
 The rule the product is built around: a statement may only appear in the report if a page actually
 supports it. A claim without a verbatim quote from the fetched page text is dropped, not softened.
 
+![A finished report with numbered citations](docs/screenshots/report.png)
+
+![Pipeline stages and run counters for a finished job](docs/screenshots/job-progress.png)
+
+Both screenshots come from one real job in the local stack: 20 sources found, 7 pages fetched (1 failed),
+4 searches including the single coverage round, and a validated report citing 9 of those sources.
+
+## Why it is built this way
+
+Most "AI research" tools ask a model to summarize search results and then trust the summary. That
+breaks in three ways, so each one is handled explicitly instead of hoped away:
+
+- **Summaries invent citations.** Every cited statement carries a `[n]` marker that has to resolve to
+  a row in the citations table, and the fetched page text is stored, so a wrong claim can be traced
+  back. A report with a dangling marker fails validation rather than shipping.
+- **A model will happily paraphrase a page it never read.** Evidence extraction stores a verbatim
+  quote in the `evidence` table next to the claim and its source row, and synthesis may only use
+  claims that have one. Unsupported claims are dropped at that step, which is why the report is
+  shorter than the search result set.
+- **There is never enough budget to keep searching.** The coverage check gets a single targeted
+  second round and then the pipeline writes what it has, with a limitations section naming what it
+  could not confirm. Looping until a model is satisfied is what turns a $0.05 job into a $5 one.
+
+Two smaller choices follow from running on free tiers: every stage writes a durable event before it
+finishes, so a crash or cancel leaves the job in a state the UI can explain instead of a spinner that
+lies, and the writer's prompt is capped in characters, because a provider rejects an oversized request
+outright rather than truncating it.
+
 ## How a job runs
 
 ```
