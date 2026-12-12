@@ -1,0 +1,1 @@
+# Keeps the empty public/ directory in git so the Docker build COPY step finds it.
