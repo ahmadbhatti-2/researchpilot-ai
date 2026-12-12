@@ -7,6 +7,10 @@ writes a report with numbered citations that each point at a stored source.
 The rule the product is built around: a statement may only appear in the report if a page actually
 supports it. A claim without a verbatim quote from the fetched page text is dropped, not softened.
 
+**Live demo:** https://web-production-3a7b578d.up.railway.app — runs on a free LLM tier, so a run takes
+about five minutes and the daily quota is small; the API is at
+https://api-production-a6ad11a3.up.railway.app/docs.
+
 ![A finished report with numbered citations](docs/screenshots/report.png)
 
 ![Pipeline stages and run counters for a finished job](docs/screenshots/job-progress.png)
