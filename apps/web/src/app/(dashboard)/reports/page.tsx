@@ -5,6 +5,7 @@
 
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
+import { motion } from "motion/react";
 import { BookOpenCheck, Plus } from "lucide-react";
 
 import { JobRow } from "@/components/research/job-row";
@@ -47,24 +48,37 @@ export default function ReportsPage() {
         }
       />
 
-      <div className="mb-4 flex flex-wrap gap-1.5" role="tablist" aria-label="Filter by status">
-        {FILTERS.map((option) => (
-          <button
-            key={option.value}
-            type="button"
-            role="tab"
-            aria-selected={filter === option.value}
-            onClick={() => setFilter(option.value)}
-            className={cn(
-              "rounded-full border px-3 py-1.5 text-xs font-medium transition-colors",
-              filter === option.value
-                ? "border-accent/25 bg-accent-soft text-accent"
-                : "border-line bg-surface text-muted hover:text-ink",
-            )}
-          >
-            {option.label}
-          </button>
-        ))}
+      <div
+        className="mb-5 inline-flex flex-wrap gap-1 rounded-lg border border-line bg-surface p-1"
+        role="tablist"
+        aria-label="Filter by status"
+      >
+        {FILTERS.map((option) => {
+          const active = filter === option.value;
+          return (
+            <button
+              key={option.value}
+              type="button"
+              role="tab"
+              aria-selected={active}
+              onClick={() => setFilter(option.value)}
+              className={cn(
+                "relative rounded-md px-3 py-1.5 text-xs font-medium transition-colors duration-150",
+                active ? "text-ink" : "text-muted hover:text-ink",
+              )}
+            >
+              {active ? (
+                <motion.span
+                  layoutId="report-filter"
+                  className="absolute inset-0 rounded-md border border-line bg-surface-2"
+                  transition={{ duration: 0.18, ease: [0.22, 1, 0.36, 1] }}
+                  aria-hidden
+                />
+              ) : null}
+              <span className="relative z-10">{option.label}</span>
+            </button>
+          );
+        })}
       </div>
 
       {jobs.isError ? (
@@ -74,14 +88,14 @@ export default function ReportsPage() {
       ) : jobs.isLoading ? (
         <Card>
           <div className="space-y-4 p-5">
-            <Skeleton className="h-4 w-2/3" />
-            <Skeleton className="h-4 w-1/2" />
-            <Skeleton className="h-4 w-3/5" />
+            <Skeleton className="h-9 w-full" />
+            <Skeleton className="h-9 w-full" />
+            <Skeleton className="h-9 w-4/5" />
           </div>
         </Card>
       ) : (jobs.data?.items.length ?? 0) === 0 ? (
         <EmptyState
-          icon={<BookOpenCheck className="size-5" />}
+          icon={<BookOpenCheck className="size-4" />}
           title={filter === "all" ? "Nothing here yet" : `No ${filter} jobs`}
           description={
             filter === "all"
@@ -91,7 +105,7 @@ export default function ReportsPage() {
           action={<ButtonLink href="/research/new">Start research</ButtonLink>}
         />
       ) : (
-        <Card>
+        <Card className="overflow-hidden">
           {jobs.data?.items.map((job) => (
             <JobRow key={job.id} job={job} />
           ))}

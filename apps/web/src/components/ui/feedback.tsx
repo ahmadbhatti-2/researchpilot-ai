@@ -9,7 +9,7 @@ import { cn } from "@/lib/utils/cn";
 type Tone = "info" | "error" | "success";
 
 const TONES: Record<Tone, string> = {
-  info: "border-line bg-surface text-body",
+  info: "border-line bg-surface-2 text-body",
   error: "border-danger/25 bg-danger-soft text-danger",
   success: "border-success/25 bg-success-soft text-success",
 };
@@ -33,7 +33,7 @@ export function Alert({
     >
       <Icon className="mt-0.5 size-4 shrink-0" aria-hidden />
       <div className="min-w-0">
-        {title ? <p className="font-medium">{title}</p> : null}
+        {title ? <p className="font-medium text-current">{title}</p> : null}
         {children ? <div className={cn(title && "mt-0.5", "leading-relaxed")}>{children}</div> : null}
       </div>
     </div>
@@ -41,7 +41,7 @@ export function Alert({
 }
 
 export function Skeleton({ className }: { className?: string }) {
-  return <div className={cn("animate-pulse rounded-md bg-line/70", className)} />;
+  return <div className={cn("animate-pulse rounded-lg bg-surface-2", className)} />;
 }
 
 export function EmptyState({
@@ -56,14 +56,14 @@ export function EmptyState({
   action?: ReactNode;
 }) {
   return (
-    <div className="flex flex-col items-center justify-center rounded-card border border-dashed border-line-strong bg-surface px-6 py-14 text-center">
+    <div className="rounded-card border border-dashed border-line bg-surface px-6 py-14 text-center">
       {icon ? (
-        <div className="mb-3 flex size-11 items-center justify-center rounded-full bg-canvas text-muted">
+        <div className="mx-auto mb-4 flex size-10 items-center justify-center rounded-lg border border-line bg-surface-2 text-muted">
           {icon}
         </div>
       ) : null}
       <p className="text-[0.95rem] font-medium text-ink">{title}</p>
-      <p className="mt-1 max-w-sm text-sm text-muted">{description}</p>
+      <p className="mx-auto mt-1 max-w-sm text-sm leading-relaxed text-muted">{description}</p>
       {action ? <div className="mt-5">{action}</div> : null}
     </div>
   );

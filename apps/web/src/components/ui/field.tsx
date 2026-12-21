@@ -1,14 +1,14 @@
 // Form primitives (label, input, textarea, select, error, hint) sharing one style.
-// The focus ring is defined once so keyboard and mouse states never drift.
+// Radius 8 to the control scale, hairline border, one focus ring.
 
 import { forwardRef, type InputHTMLAttributes, type SelectHTMLAttributes, type TextareaHTMLAttributes } from "react";
 
 import { cn } from "@/lib/utils/cn";
 
 const FIELD =
-  "w-full rounded-lg border border-line-strong bg-surface px-3 text-sm text-ink " +
-  "placeholder:text-faint transition-colors hover:border-line-strong " +
-  "focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent/15 " +
+  "w-full rounded-lg border border-line bg-surface-2 px-3 text-sm text-ink " +
+  "placeholder:text-faint transition-colors duration-150 hover:border-line-strong " +
+  "focus:border-accent/60 focus:outline-none focus-visible:outline-none focus:ring-2 focus:ring-accent/25 " +
   "disabled:cursor-not-allowed disabled:bg-canvas disabled:text-muted";
 
 export function Label({
@@ -22,7 +22,7 @@ export function Label({
 }) {
   return (
     <div className="mb-1.5 flex items-baseline justify-between gap-2">
-      <label htmlFor={htmlFor} className="text-sm font-medium text-ink">
+      <label htmlFor={htmlFor} className="text-[13px] font-medium text-ink">
         {children}
       </label>
       {hint ? <span className="text-xs text-faint">{hint}</span> : null}

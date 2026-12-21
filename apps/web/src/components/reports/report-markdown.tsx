@@ -19,16 +19,16 @@ export function ReportMarkdown({ markdown }: { markdown: string }) {
         remarkPlugins={[remarkGfm]}
         components={{
           h2: ({ children }) => (
-            <h2 id={slugify(String(children))} className="scroll-mt-6">
+            <h2 id={slugify(String(children))} className="scroll-mt-32">
               {children}
             </h2>
           ),
-          h3: ({ children }) => <h3 className="scroll-mt-6">{children}</h3>,
+          h3: ({ children }) => <h3 className="scroll-mt-32">{children}</h3>,
           a: ({ href, children }) =>
             href?.startsWith("#citation-") ? (
               <a
                 href={href}
-                className="ml-0.5 rounded bg-accent-soft px-1 align-super text-[0.7rem] font-medium text-accent no-underline hover:bg-accent/15"
+                className="ml-0.5 rounded bg-accent-soft px-1 align-super font-mono text-[0.7rem] text-accent no-underline hover:bg-accent/20"
               >
                 {children}
               </a>

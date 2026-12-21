@@ -1,9 +1,10 @@
 "use client";
 
-// Client-only providers: the TanStack Query cache and the auth session.
+// Client-only providers: the TanStack Query cache, motion preferences and the auth session.
 // They are mounted once in the root layout.
 
 import { useState, type ReactNode } from "react";
+import { MotionConfig } from "motion/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 
 import { SessionProvider } from "@/lib/auth/session";
@@ -21,7 +22,9 @@ export function Providers({ children }: { children: ReactNode }) {
 
   return (
     <QueryClientProvider client={queryClient}>
-      <SessionProvider>{children}</SessionProvider>
+      <MotionConfig reducedMotion="user">
+        <SessionProvider>{children}</SessionProvider>
+      </MotionConfig>
     </QueryClientProvider>
   );
 }

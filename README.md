@@ -15,8 +15,8 @@ https://api-production-a6ad11a3.up.railway.app/docs.
 
 ![Pipeline stages and run counters for a finished job](docs/screenshots/job-progress.png)
 
-Both screenshots come from one real job in the local stack: 20 sources found, 7 pages fetched (1 failed),
-4 searches including the single coverage round, and a validated report citing 9 of those sources.
+Both screenshots come from one real job: 20 sources found, 6 of 8 pages fetched (2 failed), 4 searches
+including the single coverage round, and a validated report citing 13 of those sources.
 
 ## Why it is built this way
 

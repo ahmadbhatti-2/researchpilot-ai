@@ -1,36 +1,45 @@
 @import "tailwindcss";
 
-/* One source of truth for color, radius and typography. Every screen uses these tokens,
-   so a change here restyles the whole product instead of 30 hardcoded hex values. */
+/* One source of truth for color, radius and typography.
+   Unslop direction (method by Damir Sokolovsky, github.com/heydamir/unslop, CC BY 4.0):
+   a reading room at night. Warm graphite neutrals, one copper accent used sparingly,
+   hairline borders, no color glows. */
 @theme {
-  --color-canvas: #f6f7f9;
-  --color-surface: #ffffff;
-  --color-ink: #111827;
-  --color-body: #374151;
-  --color-muted: #6b7280;
-  --color-faint: #9ca3af;
-  --color-line: #e5e7eb;
-  --color-line-strong: #d1d5db;
-  --color-accent: #2f5bea;
-  --color-accent-hover: #2449c8;
-  --color-accent-soft: #eef2ff;
-  --color-success: #157f3d;
-  --color-success-soft: #ecfdf3;
-  --color-warning: #b45309;
-  --color-warning-soft: #fffaeb;
-  --color-danger: #b42318;
-  --color-danger-soft: #fef3f2;
+  --color-canvas: #161513;
+  --color-surface: #1c1a18;
+  --color-surface-2: #262421;
+  --color-raised: #2b2925;
+  --color-ink: #efe9de;
+  --color-body: #c9c2b6;
+  --color-muted: #9a9488;
+  --color-faint: #7b756a;
+  --color-line: #efe9de14;
+  --color-line-strong: #efe9de26;
+  --color-accent: #d99a5b;
+  --color-accent-hover: #e6ac72;
+  --color-accent-soft: #2a2118;
+  --color-night: #121110;
+  --color-success: #6fbf8f;
+  --color-success-soft: #17241d;
+  --color-warning: #d9a066;
+  --color-warning-soft: #2a2118;
+  --color-danger: #e07a72;
+  --color-danger-soft: #2a1817;
 
-  --font-sans: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, Helvetica, Arial,
-    sans-serif;
-  --font-mono: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, monospace;
+  --font-sans: var(--font-inter), ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto,
+    Helvetica, Arial, sans-serif;
+  --font-mono: var(--font-jetbrains), ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas,
+    monospace;
+  --font-serif: var(--font-instrument), Georgia, "Times New Roman", serif;
 
-  --radius-card: 0.75rem;
+  --radius-card: 0.875rem;
 }
 
 @layer base {
   html {
     -webkit-text-size-adjust: 100%;
+    scroll-behavior: smooth;
+    color-scheme: dark;
   }
 
   body {
@@ -38,6 +47,7 @@
     color: var(--color-ink);
     font-family: var(--font-sans);
     -webkit-font-smoothing: antialiased;
+    text-rendering: optimizeLegibility;
   }
 
   /* Keyboard users get a visible ring everywhere; pointer users do not. */
@@ -47,14 +57,48 @@
   }
 
   ::selection {
-    background: color-mix(in srgb, var(--color-accent) 22%, transparent);
+    background: color-mix(in srgb, var(--color-accent) 35%, transparent);
+    color: #fff;
   }
+
+  select option {
+    background-color: #1c1a18;
+    color: #efe9de;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    html {
+      scroll-behavior: auto;
+    }
+    *,
+    ::before,
+    ::after {
+      animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 0.01ms !important;
+    }
+  }
+}
+
+/* Thin scrollbar for lists inside panels. */
+.scroll-slim {
+  scrollbar-width: thin;
+  scrollbar-color: #3a3732 transparent;
+}
+.scroll-slim::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+.scroll-slim::-webkit-scrollbar-thumb {
+  background: #3a3732;
+  border-radius: 4px;
 }
 
 /* Long reports are the main reading surface. Keep the measure comfortable and the hierarchy
    clear without pulling in a typography plugin. */
 .prose-report {
   color: var(--color-body);
+  font-size: 0.95rem;
   line-height: 1.75;
 }
 .prose-report > * + * {
@@ -62,27 +106,32 @@
 }
 .prose-report h1 {
   color: var(--color-ink);
-  font-size: 1.875rem;
-  font-weight: 650;
-  letter-spacing: -0.02em;
+  font-size: 1.75rem;
+  font-weight: 500;
+  letter-spacing: -0.015em;
   line-height: 1.25;
 }
 .prose-report h2 {
   color: var(--color-ink);
-  font-size: 1.375rem;
-  font-weight: 650;
-  letter-spacing: -0.01em;
+  font-size: 1.25rem;
+  font-weight: 500;
   margin-top: 2.25rem;
   line-height: 1.35;
+  padding-bottom: 0.5rem;
+  border-bottom: 1px solid var(--color-line);
 }
 .prose-report h3 {
   color: var(--color-ink);
-  font-size: 1.075rem;
-  font-weight: 600;
+  font-size: 1.05rem;
+  font-weight: 500;
   margin-top: 1.75rem;
 }
 .prose-report p {
   margin-top: 0.9rem;
+}
+.prose-report strong {
+  color: var(--color-ink);
+  font-weight: 500;
 }
 .prose-report ul,
 .prose-report ol {
@@ -97,28 +146,36 @@
 .prose-report li {
   margin-top: 0.35rem;
 }
+.prose-report li::marker {
+  color: var(--color-faint);
+}
 .prose-report a {
-  color: var(--color-accent);
+  color: var(--color-ink);
   text-decoration: underline;
+  text-decoration-color: var(--color-line-strong);
   text-underline-offset: 2px;
 }
+.prose-report a:hover {
+  text-decoration-color: var(--color-accent);
+}
 .prose-report blockquote {
-  border-left: 3px solid var(--color-line-strong);
-  color: var(--color-muted);
-  padding-left: 1rem;
+  border-left: 2px solid var(--color-accent);
+  color: var(--color-body);
+  padding: 0.25rem 0 0.25rem 1rem;
 }
 .prose-report code {
-  background: var(--color-canvas);
+  background: var(--color-surface-2);
   border: 1px solid var(--color-line);
-  border-radius: 0.35rem;
+  border-radius: 0.3rem;
   font-family: var(--font-mono);
-  font-size: 0.875em;
+  font-size: 0.85em;
   padding: 0.1rem 0.3rem;
 }
 .prose-report pre {
-  background: #0f172a;
-  border-radius: 0.65rem;
-  color: #e2e8f0;
+  background: var(--color-night);
+  border: 1px solid var(--color-line);
+  border-radius: 0.5rem;
+  color: #dcd6cb;
   overflow-x: auto;
   padding: 1rem;
 }
@@ -130,7 +187,7 @@
 }
 .prose-report table {
   border-collapse: collapse;
-  font-size: 0.925rem;
+  font-size: 0.9rem;
   width: 100%;
 }
 .prose-report th,
@@ -140,9 +197,67 @@
   text-align: left;
 }
 .prose-report th {
-  background: var(--color-canvas);
-  font-weight: 600;
+  background: var(--color-surface-2);
+  color: var(--color-ink);
+  font-weight: 500;
 }
 .prose-report hr {
   border-color: var(--color-line);
+}
+
+/* Ambient workspace backdrop: faint dot matrix drifting slowly, plus one warm
+   copper lamp light. Low contrast on purpose so text stays the sharpest thing. */
+.ambient-backdrop {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+.ambient-grid {
+  position: absolute;
+  inset: -48px;
+  background-image: radial-gradient(circle, rgba(239, 233, 222, 0.085) 1px, transparent 1.2px);
+  background-size: 26px 26px;
+  -webkit-mask-image: radial-gradient(ellipse 75% 60% at 50% 30%, #000 20%, transparent 78%);
+  mask-image: radial-gradient(ellipse 75% 60% at 50% 30%, #000 20%, transparent 78%);
+  animation: ambient-drift 48s linear infinite alternate;
+  will-change: transform;
+}
+.ambient-lamp {
+  position: absolute;
+  top: -22rem;
+  left: 50%;
+  width: 72rem;
+  height: 52rem;
+  margin-left: -36rem;
+  border-radius: 9999px;
+  background: radial-gradient(
+    ellipse at center,
+    rgba(217, 154, 91, 0.13) 0%,
+    rgba(217, 154, 91, 0.05) 38%,
+    transparent 68%
+  );
+  filter: blur(36px);
+  transform-origin: center;
+  animation: ambient-breathe 22s ease-in-out infinite alternate;
+  will-change: transform, opacity;
+}
+@keyframes ambient-drift {
+  from {
+    transform: translate3d(0, 0, 0);
+  }
+  to {
+    transform: translate3d(26px, 26px, 0);
+  }
+}
+@keyframes ambient-breathe {
+  from {
+    transform: translate3d(-3%, 0, 0) scale(0.96);
+    opacity: 0.75;
+  }
+  to {
+    transform: translate3d(3%, 1.5rem, 0) scale(1.04);
+    opacity: 1;
+  }
 }

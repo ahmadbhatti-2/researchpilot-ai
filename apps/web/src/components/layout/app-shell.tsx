@@ -1,7 +1,7 @@
 "use client";
 
 /**
- * The signed-in layout: sidebar on desktop, slide-over on mobile.
+ * The signed-in layout: quiet sidebar on desktop, slide-over on mobile.
  *
  * It also owns the route guard, so every page inside gets the same "redirect to /login" behaviour
  * without repeating a check in each file.
@@ -10,8 +10,10 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
+import { AnimatePresence, motion } from "motion/react";
 import {
   BookOpenCheck,
+  ChevronRight,
   FolderOpen,
   LayoutDashboard,
   LogOut,
@@ -22,8 +24,10 @@ import {
   X,
 } from "lucide-react";
 
+import { AmbientBackdrop } from "@/components/layout/ambient-backdrop";
 import { LoadingScreen } from "@/components/layout/loading-screen";
 import { Logo } from "@/components/layout/logo";
+import { PageTransition } from "@/components/motion/app-motion";
 import { useSession } from "@/lib/auth/session";
 import { cn } from "@/lib/utils/cn";
 
@@ -36,6 +40,15 @@ const NAV = [
 
 function isActive(pathname: string, href: string): boolean {
   return pathname === href || pathname.startsWith(`${href}/`);
+}
+
+function currentLabel(pathname: string): string {
+  if (pathname.startsWith("/research/new")) return "New research";
+  if (pathname.startsWith("/research/") && pathname.endsWith("/report")) return "Report";
+  if (pathname.startsWith("/research/")) return "Live workspace";
+  if (pathname.startsWith("/projects/")) return "Project";
+  const match = NAV.find((entry) => isActive(pathname, entry.href));
+  return match?.label ?? "Workspace";
 }
 
 export function AppShell({ children }: { children: React.ReactNode }) {
@@ -56,7 +69,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
   if (status !== "authenticated") {
     return (
-      <div className="flex min-h-dvh items-center justify-center">
+      <div className="flex min-h-dvh items-center justify-center bg-canvas">
         <LoadingScreen />
       </div>
     );
@@ -71,13 +84,13 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     .toUpperCase();
 
   const sidebar = (
-    <div className="flex h-full flex-col gap-6 px-3 py-4">
-      <div className="flex items-center justify-between px-2">
+    <div className="flex h-full flex-col gap-5 overflow-hidden bg-night px-3 py-4 text-ink">
+      <div className="flex items-center justify-between px-2 pt-1">
         <Logo href="/dashboard" />
         <button
           type="button"
           onClick={() => setMenuOpen(false)}
-          className="rounded-md p-1.5 text-muted hover:bg-canvas md:hidden"
+          className="rounded-md p-1.5 text-muted transition-colors duration-150 hover:bg-surface-2 hover:text-ink md:hidden"
           aria-label="Close navigation"
         >
           <X className="size-4" />
@@ -86,13 +99,14 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
       <Link
         href="/research/new"
-        className="mx-1 inline-flex h-9 items-center justify-center gap-1.5 rounded-lg bg-accent px-3 text-sm font-medium text-white transition-colors hover:bg-accent-hover"
+        className="mx-0.5 inline-flex h-9 items-center justify-center gap-2 rounded-lg bg-ink px-3 text-sm font-medium text-canvas transition-colors duration-150 hover:bg-[#e3dcd0] active:scale-[0.98]"
       >
         <Plus className="size-4" aria-hidden />
         New research
       </Link>
 
-      <nav className="flex flex-1 flex-col gap-0.5" aria-label="Main">
+      <nav className="flex flex-1 flex-col gap-1" aria-label="Main">
+        <p className="mb-1 px-3 text-[11px] text-faint">Workspace</p>
         {NAV.map(({ href, label, icon: Icon }) => {
           const active = isActive(pathname, href);
           return (
@@ -101,29 +115,38 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               href={href}
               aria-current={active ? "page" : undefined}
               className={cn(
-                "flex items-center gap-2.5 rounded-lg px-3 py-2 text-sm transition-colors",
-                active
-                  ? "bg-accent-soft font-medium text-accent"
-                  : "text-body hover:bg-canvas",
+                "group relative flex h-9 items-center gap-2.5 rounded-lg px-3 text-sm transition-colors duration-150",
+                active ? "font-medium text-ink" : "text-muted hover:bg-surface hover:text-ink",
               )}
             >
-              <Icon className="size-4" aria-hidden />
-              {label}
+              {active ? (
+                <motion.span
+                  layoutId="sidebar-active"
+                  className="absolute inset-0 rounded-lg border border-line bg-surface-2"
+                  transition={{ duration: 0.2, ease: [0.22, 1, 0.36, 1] }}
+                  aria-hidden
+                />
+              ) : null}
+              <Icon
+                className={cn("relative z-10 size-4 shrink-0", active ? "text-accent" : "text-muted")}
+                aria-hidden
+              />
+              <span className="relative z-10">{label}</span>
             </Link>
           );
         })}
       </nav>
 
-      <div className="rounded-lg border border-line bg-canvas/60 px-3 py-2.5 text-xs text-muted">
-        <p className="flex items-center gap-1.5 font-medium text-body">
-          <ShieldCheck className="size-3.5 text-success" aria-hidden />
+      <div className="rounded-lg border border-line px-3 py-2.5 text-xs">
+        <p className="flex items-center gap-2 font-medium text-body">
+          <ShieldCheck className="size-3.5 shrink-0 text-muted" aria-hidden />
           {workspace?.name ?? "Workspace"}
         </p>
-        <p className="mt-0.5">Private to your account</p>
+        <p className="mt-1 text-muted">Private to your account</p>
       </div>
 
       <div className="flex items-center gap-2.5 border-t border-line px-1 pt-3">
-        <span className="flex size-8 shrink-0 items-center justify-center rounded-full bg-accent-soft text-xs font-semibold text-accent">
+        <span className="flex size-8 shrink-0 items-center justify-center rounded-full border border-line bg-surface-2 text-xs font-medium text-body">
           {initials}
         </span>
         <div className="min-w-0 flex-1">
@@ -133,7 +156,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         <button
           type="button"
           onClick={logout}
-          className="rounded-md p-1.5 text-muted transition-colors hover:bg-canvas hover:text-danger"
+          className="rounded-md p-1.5 text-muted transition-colors duration-150 hover:bg-surface-2 hover:text-danger"
           aria-label="Sign out"
           title="Sign out"
         >
@@ -145,36 +168,66 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
   return (
     <div className="min-h-dvh md:grid md:grid-cols-[15.5rem_1fr]">
-      <aside className="hidden border-r border-line bg-surface md:sticky md:top-0 md:block md:h-dvh">
+      <aside className="hidden border-r border-line md:sticky md:top-0 md:block md:h-dvh">
         {sidebar}
       </aside>
 
-      {menuOpen ? (
-        <div className="fixed inset-0 z-40 md:hidden">
-          <div
-            className="absolute inset-0 bg-ink/30"
-            onClick={() => setMenuOpen(false)}
-            aria-hidden
-          />
-          <aside className="absolute inset-y-0 left-0 w-72 border-r border-line bg-surface shadow-xl">
-            {sidebar}
-          </aside>
-        </div>
-      ) : null}
+      <AnimatePresence>
+        {menuOpen ? (
+          <motion.div
+            className="fixed inset-0 z-40 md:hidden"
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            transition={{ duration: 0.18 }}
+          >
+            <div
+              className="absolute inset-0 bg-black/60"
+              onClick={() => setMenuOpen(false)}
+              aria-hidden
+            />
+            <motion.aside
+              className="absolute inset-y-0 left-0 w-72 border-r border-line"
+              initial={{ x: -288 }}
+              animate={{ x: 0 }}
+              exit={{ x: -288 }}
+              transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
+            >
+              {sidebar}
+            </motion.aside>
+          </motion.div>
+        ) : null}
+      </AnimatePresence>
 
-      <div className="min-w-0">
-        <header className="sticky top-0 z-30 flex h-14 items-center gap-3 border-b border-line bg-surface/90 px-4 backdrop-blur md:hidden">
+      <div className="relative min-w-0 bg-canvas">
+        <AmbientBackdrop />
+        <header className="sticky top-0 z-30 flex h-14 items-center gap-3 border-b border-line bg-canvas px-4 md:hidden">
           <button
             type="button"
             onClick={() => setMenuOpen(true)}
-            className="rounded-md p-1.5 text-body hover:bg-canvas"
+            className="rounded-md p-1.5 text-muted transition-colors duration-150 hover:bg-surface-2 hover:text-ink"
             aria-label="Open navigation"
           >
             <Menu className="size-5" />
           </button>
           <Logo href="/dashboard" />
         </header>
-        <main className="mx-auto w-full max-w-5xl px-4 py-6 sm:px-6 md:py-8">{children}</main>
+
+        <header className="sticky top-0 z-30 hidden h-14 items-center justify-between gap-4 border-b border-line bg-canvas px-8 md:flex">
+          <nav aria-label="Breadcrumb" className="flex items-center gap-1.5 text-xs text-muted">
+            <span>Workspace</span>
+            <ChevronRight className="size-3.5 text-faint" aria-hidden />
+            <span className="font-medium text-body">{currentLabel(pathname)}</span>
+          </nav>
+          <span className="flex items-center gap-1.5 text-xs text-muted">
+            <span className="size-1.5 rounded-full bg-success" aria-hidden />
+            {workspace?.name ?? "Private workspace"}
+          </span>
+        </header>
+
+        <main className="relative z-10 mx-auto w-full max-w-6xl px-4 py-6 sm:px-6 md:px-8 md:py-9">
+          <PageTransition>{children}</PageTransition>
+        </main>
       </div>
     </div>
   );

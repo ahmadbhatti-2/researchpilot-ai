@@ -14,9 +14,9 @@ export default function GlobalError({
 }) {
   return (
     <div className="flex min-h-dvh flex-col items-center justify-center px-6 text-center">
-      <h1 className="text-xl font-semibold text-ink">Something went wrong</h1>
+      <h1 className="text-xl font-medium text-ink">Something went wrong</h1>
       <p className="mt-2 max-w-md text-sm text-muted">
-        {error.message || "The page could not be rendered."} You can try again — your research jobs
+        {error.message || "The page could not be rendered."} You can try again. Your research jobs
         keep running on the server.
       </p>
       <Button className="mt-6" onClick={reset}>

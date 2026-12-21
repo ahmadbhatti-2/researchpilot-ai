@@ -1,5 +1,6 @@
 // Button and button-styled link with four variants and three sizes.
-// The link version exists so navigation keeps button styling and semantics.
+// Primary on dark uses the off-white from the ramp with dark text, so the single
+// copper accent stays for selection and key figures. No gradient, no glow.
 
 import Link from "next/link";
 import { Loader2 } from "lucide-react";
@@ -11,20 +12,23 @@ type Variant = "primary" | "secondary" | "ghost" | "danger";
 type Size = "sm" | "md" | "lg";
 
 const VARIANTS: Record<Variant, string> = {
-  primary: "bg-accent text-white hover:bg-accent-hover border border-transparent",
-  secondary: "bg-surface text-ink border border-line-strong hover:bg-canvas",
-  ghost: "bg-transparent text-body hover:bg-canvas border border-transparent",
-  danger: "bg-danger text-white hover:brightness-95 border border-transparent",
+  primary:
+    "bg-ink text-canvas border border-transparent shadow-[inset_0_1px_0_rgba(255,255,255,0.2)] hover:bg-[#e3dcd0] active:scale-[0.97]",
+  secondary:
+    "bg-surface-2 text-ink border border-line hover:border-line-strong hover:bg-raised active:scale-[0.97]",
+  ghost: "bg-transparent text-muted border border-transparent hover:bg-surface-2 hover:text-ink",
+  danger: "bg-danger-soft text-danger border border-danger/25 hover:border-danger/45 active:scale-[0.97]",
 };
 
 const SIZES: Record<Size, string> = {
-  sm: "h-8 px-3 text-sm gap-1.5",
-  md: "h-10 px-4 text-sm gap-2",
-  lg: "h-11 px-5 text-[0.95rem] gap-2",
+  sm: "h-8 px-3 text-[13px] gap-1.5",
+  md: "h-9 px-4 text-sm gap-2",
+  lg: "h-11 px-5 text-sm gap-2",
 };
 
 const BASE =
-  "inline-flex items-center justify-center rounded-lg font-medium transition-colors " +
+  "inline-flex items-center justify-center rounded-lg font-medium " +
+  "transition-[color,background-color,border-color,transform] duration-150 ease-[cubic-bezier(0.22,1,0.36,1)] " +
   "disabled:pointer-events-none disabled:opacity-50 whitespace-nowrap";
 
 interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {

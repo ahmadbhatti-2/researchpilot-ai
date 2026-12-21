@@ -17,6 +17,20 @@ export default function SettingsPage() {
   const { user, logout } = useSession();
   const usage = useQuery({ queryKey: ["usage", "day"], queryFn: () => usageApi.get("day") });
 
+  const initials = (user?.display_name ?? "?")
+    .split(" ")
+    .map((part) => part[0])
+    .slice(0, 2)
+    .join("")
+    .toUpperCase();
+
+  const totals = [
+    { label: "Searches", value: String(usage.data?.totals.searches ?? 0) },
+    { label: "Input tokens", value: String(usage.data?.totals.input_tokens ?? 0) },
+    { label: "Output tokens", value: String(usage.data?.totals.output_tokens ?? 0) },
+    { label: "Estimated cost", value: `$${(usage.data?.totals.estimated_cost ?? 0).toFixed(4)}` },
+  ];
+
   return (
     <div className="space-y-6">
       <PageHeader
@@ -32,45 +46,57 @@ export default function SettingsPage() {
       />
 
       <div className="grid gap-6 lg:grid-cols-2">
-        <Card>
-          <CardHeader>
-            <CardTitle>Profile</CardTitle>
+        <Card className="h-full">
+          <CardHeader className="flex items-center gap-3">
+            <span className="flex size-10 items-center justify-center rounded-full border border-line bg-surface-2 text-sm font-medium text-body">
+              {initials}
+            </span>
+            <div>
+              <CardTitle>Profile</CardTitle>
+              <p className="mt-0.5 text-xs text-muted">Signed-in account</p>
+            </div>
           </CardHeader>
-          <CardBody className="space-y-3 p-5 text-sm">
-            <div>
+          <CardBody className="space-y-4 p-5 text-sm">
+            <div className="rounded-lg border border-line bg-surface-2 px-3.5 py-3">
               <p className="text-xs text-muted">Name</p>
-              <p className="text-ink">{user?.display_name ?? "—"}</p>
+              <p className="mt-1 text-ink">{user?.display_name ?? "—"}</p>
             </div>
-            <div>
+            <div className="rounded-lg border border-line bg-surface-2 px-3.5 py-3">
               <p className="text-xs text-muted">Email</p>
-              <p className="text-ink">{user?.email ?? "—"}</p>
+              <p className="mt-1 text-ink">{user?.email ?? "—"}</p>
             </div>
-            <div>
+            <div className="rounded-lg border border-line bg-surface-2 px-3.5 py-3">
               <p className="text-xs text-muted">Account id</p>
-              <p className="font-mono text-xs break-all text-body">{user?.id ?? "—"}</p>
+              <p className="mt-1 font-mono text-xs break-all text-body">{user?.id ?? "—"}</p>
             </div>
-            <p className="text-xs text-faint">
+            <p className="text-xs leading-relaxed text-faint">
               Profile editing and password reset are not implemented in this version.
             </p>
           </CardBody>
         </Card>
 
-        <Card>
-          <CardHeader>
-            <CardTitle>Workspace</CardTitle>
+        <Card className="h-full">
+          <CardHeader className="flex items-center gap-3">
+            <span className="flex size-10 items-center justify-center rounded-lg border border-line bg-surface-2 text-muted">
+              <ShieldCheck className="size-5" aria-hidden />
+            </span>
+            <div>
+              <CardTitle>Workspace</CardTitle>
+              <p className="mt-0.5 text-xs text-muted">Private research space</p>
+            </div>
           </CardHeader>
           <CardBody className="space-y-3 p-5">
             {user?.workspaces.map((workspace) => (
-              <div key={workspace.id} className="rounded-lg border border-line bg-canvas/40 p-3">
+              <div key={workspace.id} className="rounded-lg border border-line bg-surface-2 p-3.5">
                 <p className="text-sm font-medium text-ink">{workspace.name}</p>
-                <p className="mt-0.5 font-mono text-[0.7rem] break-all text-muted">{workspace.id}</p>
-                <p className="mt-1 inline-flex items-center gap-1 text-xs text-success">
-                  <ShieldCheck className="size-3.5" aria-hidden />
+                <p className="mt-0.5 font-mono text-[10px] break-all text-muted">{workspace.id}</p>
+                <p className="mt-2 inline-flex items-center gap-1.5 text-xs text-muted">
+                  <ShieldCheck className="size-3 text-faint" aria-hidden />
                   Role: {workspace.role}
                 </p>
               </div>
             ))}
-            <p className="text-xs text-faint">
+            <p className="text-xs leading-relaxed text-faint">
               Research and reports are scoped to this workspace. Other accounts cannot read them,
               even with a guessed id.
             </p>
@@ -79,8 +105,9 @@ export default function SettingsPage() {
       </div>
 
       <Card>
-        <CardHeader>
+        <CardHeader className="flex items-center justify-between">
           <CardTitle>Usage</CardTitle>
+          <span className="text-xs text-muted">Today</span>
         </CardHeader>
         <CardBody className="p-5">
           {usage.isError ? (
@@ -89,43 +116,42 @@ export default function SettingsPage() {
             <p className="text-sm text-muted">Loading usage…</p>
           ) : (
             <>
-              <div className="grid gap-3 sm:grid-cols-4">
-                {[
-                  ["Searches", usage.data?.totals.searches ?? 0],
-                  ["Input tokens", usage.data?.totals.input_tokens ?? 0],
-                  ["Output tokens", usage.data?.totals.output_tokens ?? 0],
-                  ["Estimated cost", `$${(usage.data?.totals.estimated_cost ?? 0).toFixed(4)}`],
-                ].map(([label, value]) => (
-                  <div key={String(label)} className="rounded-lg border border-line bg-canvas/40 px-3 py-2.5">
-                    <p className="text-lg font-semibold text-ink">{value}</p>
-                    <p className="text-[0.7rem] text-muted">{label}</p>
+              <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+                {totals.map(({ label, value }) => (
+                  <div key={label} className="rounded-lg border border-line bg-surface-2 p-3.5">
+                    <p className="font-mono text-lg leading-none font-medium text-ink tabular-nums">
+                      {value}
+                    </p>
+                    <p className="mt-2 text-xs text-muted">{label}</p>
                   </div>
                 ))}
               </div>
 
               {usage.data && usage.data.buckets.length > 0 ? (
-                <table className="mt-4 w-full text-sm">
-                  <thead>
-                    <tr className="border-b border-line text-left text-xs text-muted">
-                      <th className="py-2 font-medium">Day</th>
-                      <th className="py-2 text-right font-medium">Searches</th>
-                      <th className="py-2 text-right font-medium">Est. cost</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {usage.data.buckets.map((bucket) => (
-                      <tr key={bucket.key} className="border-b border-line last:border-b-0">
-                        <td className="py-2 text-body">{bucket.key}</td>
-                        <td className="py-2 text-right text-body">{bucket.searches}</td>
-                        <td className="py-2 text-right text-body">
-                          ${bucket.estimated_cost.toFixed(4)}
-                        </td>
+                <div className="mt-4 overflow-x-auto rounded-lg border border-line">
+                  <table className="w-full text-sm">
+                    <thead>
+                      <tr className="border-b border-line text-left text-xs text-muted">
+                        <th className="px-4 py-2.5 font-normal">Day</th>
+                        <th className="px-4 py-2.5 text-right font-normal">Searches</th>
+                        <th className="px-4 py-2.5 text-right font-normal">Est. cost</th>
                       </tr>
-                    ))}
-                  </tbody>
-                </table>
+                    </thead>
+                    <tbody>
+                      {usage.data.buckets.map((bucket) => (
+                        <tr key={bucket.key} className="border-b border-line last:border-b-0 hover:bg-surface-2">
+                          <td className="px-4 py-2.5 font-mono text-xs text-body">{bucket.key}</td>
+                          <td className="px-4 py-2.5 text-right text-body tabular-nums">{bucket.searches}</td>
+                          <td className="px-4 py-2.5 text-right font-mono text-xs text-body tabular-nums">
+                            ${bucket.estimated_cost.toFixed(4)}
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
               ) : (
-                <p className="mt-4 text-sm text-muted">
+                <p className="mt-4 rounded-lg border border-dashed border-line px-4 py-5 text-center text-sm text-muted">
                   No metered usage recorded yet. Provider calls are written here as jobs run.
                 </p>
               )}
@@ -134,8 +160,8 @@ export default function SettingsPage() {
         </CardBody>
       </Card>
 
-      <div className="rounded-card border border-line bg-canvas/50 p-4 text-xs leading-relaxed text-muted">
-        <p className="font-medium text-body">Data retention</p>
+      <div className="rounded-card border border-line bg-surface p-4 text-xs leading-relaxed text-muted">
+        <p className="text-[13px] font-medium text-body">Data retention</p>
         <p className="mt-1">
           Research jobs, sources and reports stay in your workspace until you delete them. Fetched
           page text is stored outside the database and can be regenerated by re-running a job.

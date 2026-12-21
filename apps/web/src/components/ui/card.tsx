@@ -1,5 +1,5 @@
 // Card surface plus header/body/footer slots used by lists, panels and forms.
-// One radius and border token keeps every panel visually identical.
+// Plain raised surface with a hairline. Depth comes from the surface step, not shadow.
 
 import type { HTMLAttributes, ReactNode } from "react";
 
@@ -8,7 +8,7 @@ import { cn } from "@/lib/utils/cn";
 export function Card({ className, ...props }: HTMLAttributes<HTMLDivElement>) {
   return (
     <div
-      className={cn("rounded-card border border-line bg-surface shadow-[0_1px_2px_rgba(16,24,40,0.04)]", className)}
+      className={cn("rounded-card border border-line bg-surface", className)}
       {...props}
     />
   );
@@ -19,7 +19,7 @@ export function CardHeader({ className, ...props }: HTMLAttributes<HTMLDivElemen
 }
 
 export function CardTitle({ className, ...props }: HTMLAttributes<HTMLHeadingElement>) {
-  return <h2 className={cn("text-[0.95rem] font-semibold text-ink", className)} {...props} />;
+  return <h2 className={cn("text-[0.95rem] font-medium text-ink", className)} {...props} />;
 }
 
 export function CardDescription({ className, ...props }: HTMLAttributes<HTMLParagraphElement>) {
@@ -35,11 +35,5 @@ export function CardFooter({ className, ...props }: HTMLAttributes<HTMLDivElemen
 }
 
 export function SectionHeading({ children }: { children: ReactNode }) {
-  return (
-    <div className="flex items-center gap-2">
-      <span className="text-[0.7rem] font-semibold tracking-[0.08em] text-faint uppercase">
-        {children}
-      </span>
-    </div>
-  );
+  return <h2 className="text-sm font-medium text-ink">{children}</h2>;
 }

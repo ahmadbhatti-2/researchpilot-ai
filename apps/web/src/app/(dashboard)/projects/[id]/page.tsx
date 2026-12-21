@@ -7,7 +7,7 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { ArrowLeft, Check, Pencil, Plus } from "lucide-react";
+import { ArrowLeft, Check, FolderOpen, Pencil, Plus } from "lucide-react";
 
 import { JobRow } from "@/components/research/job-row";
 import { Button, ButtonLink } from "@/components/ui/button";
@@ -54,8 +54,8 @@ export default function ProjectDetailPage() {
   if (project.isLoading) {
     return (
       <div className="space-y-4">
-        <Skeleton className="h-8 w-1/3" />
-        <Skeleton className="h-24 w-full" />
+        <Skeleton className="h-32 w-full rounded-card" />
+        <Skeleton className="h-48 w-full rounded-card" />
       </div>
     );
   }
@@ -63,12 +63,15 @@ export default function ProjectDetailPage() {
   if (project.isError || !project.data) {
     return (
       <div className="space-y-4">
-        <Link href="/projects" className="inline-flex items-center gap-1.5 text-xs text-muted hover:text-ink">
-          <ArrowLeft className="size-3.5" aria-hidden />
+        <Link
+          href="/projects"
+          className="group inline-flex items-center gap-1.5 text-xs text-muted transition-colors duration-150 hover:text-ink"
+        >
+          <ArrowLeft className="size-3.5 transition-transform duration-150 group-hover:-translate-x-0.5" aria-hidden />
           Projects
         </Link>
         <EmptyState
-          icon={<Pencil className="size-5" />}
+          icon={<Pencil className="size-4" />}
           title="Project not found"
           description="It may have been deleted, or it belongs to another workspace."
           action={<ButtonLink href="/projects" variant="secondary">All projects</ButtonLink>}
@@ -79,18 +82,26 @@ export default function ProjectDetailPage() {
 
   return (
     <div className="space-y-6">
-      <div>
-        <Link href="/projects" className="inline-flex items-center gap-1.5 text-xs text-muted hover:text-ink">
-          <ArrowLeft className="size-3.5" aria-hidden />
+      <div className="rounded-card border border-line bg-surface p-5 sm:p-6">
+        <Link
+          href="/projects"
+          className="group inline-flex items-center gap-1.5 text-xs text-muted transition-colors duration-150 hover:text-ink"
+        >
+          <ArrowLeft className="size-3.5 transition-transform duration-150 group-hover:-translate-x-0.5" aria-hidden />
           Projects
         </Link>
 
-        <div className="mt-2 flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
-          <div className="min-w-0">
-            <h1 className="text-2xl font-semibold tracking-tight text-ink">{project.data.name}</h1>
-            <p className="mt-1 max-w-2xl text-sm text-muted">
-              {project.data.description ?? "No description yet."}
-            </p>
+        <div className="mt-3 flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
+          <div className="flex min-w-0 items-start gap-3.5">
+            <span className="flex size-10 shrink-0 items-center justify-center rounded-lg border border-line bg-surface-2 text-muted">
+              <FolderOpen className="size-5" aria-hidden />
+            </span>
+            <div className="min-w-0">
+              <h1 className="text-2xl font-medium tracking-[-0.015em] text-ink">{project.data.name}</h1>
+              <p className="mt-1 max-w-2xl text-sm leading-relaxed text-muted">
+                {project.data.description ?? "No description yet."}
+              </p>
+            </div>
           </div>
           <div className="flex shrink-0 gap-2">
             <Button variant="secondary" size="sm" onClick={() => setEditing((value) => !value)}>
@@ -107,7 +118,7 @@ export default function ProjectDetailPage() {
 
       {editing ? (
         <Card>
-          <CardBody className="space-y-3 p-5">
+          <CardBody className="space-y-4 p-5">
             <div>
               <Label htmlFor="name">Name</Label>
               <Input id="name" value={name} onChange={(event) => setName(event.target.value)} />
@@ -138,18 +149,23 @@ export default function ProjectDetailPage() {
       ) : null}
 
       <section>
-        <h2 className="mb-2.5 text-sm font-semibold text-ink">Research in this project</h2>
+        <div className="mb-3 flex items-center justify-between">
+          <h2 className="text-sm font-medium text-ink">Research in this project</h2>
+          <span className="font-mono text-[11px] text-muted tabular-nums">
+            {jobs.data?.items.length ?? 0} runs
+          </span>
+        </div>
         {jobs.isError ? (
           <Alert tone="error">{(jobs.error as Error).message}</Alert>
         ) : (jobs.data?.items.length ?? 0) === 0 ? (
           <EmptyState
-            icon={<Plus className="size-5" />}
+            icon={<Plus className="size-4" />}
             title="No research in this project"
             description="Attach a research question to this project when you create it, and its report shows up here."
-            action={<ButtonLink href="/research/new">Start research</ButtonLink>}
+            action={<ButtonLink href={`/research/new?project=${id}`}>Start research</ButtonLink>}
           />
         ) : (
-          <Card>
+          <Card className="overflow-hidden">
             {jobs.data?.items.map((job) => (
               <JobRow key={job.id} job={job} />
             ))}

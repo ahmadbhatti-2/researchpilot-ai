@@ -13,7 +13,8 @@ import { useQuery } from "@tanstack/react-query";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
-import { ChevronDown, Loader2 } from "lucide-react";
+import { AnimatePresence, motion } from "motion/react";
+import { ArrowRight, Check, ChevronDown, Info } from "lucide-react";
 
 import { Alert } from "@/components/ui/feedback";
 import { Button } from "@/components/ui/button";
@@ -22,6 +23,8 @@ import { FieldError, FieldHint, Input, Label, Select, Textarea } from "@/compone
 import { ApiError } from "@/lib/api/client";
 import { projectsApi, researchApi } from "@/lib/api/endpoints";
 import { cn } from "@/lib/utils/cn";
+
+const EASE = [0.22, 1, 0.36, 1] as const;
 
 const schema = z.object({
   question: z.string().min(3, "Ask a slightly longer question").max(2000),
@@ -64,13 +67,16 @@ function splitDomains(value: string | undefined): string[] {
 export function NewResearchForm({
   initialQuestion = "",
   initialProjectId = "",
+  initialDepth = "standard",
 }: {
   initialQuestion?: string;
   initialProjectId?: string;
+  initialDepth?: "quick" | "standard" | "deep";
 }) {
   const router = useRouter();
   const [advancedOpen, setAdvancedOpen] = useState(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
+  const [sent, setSent] = useState(false);
 
   const projects = useQuery({ queryKey: ["projects"], queryFn: () => projectsApi.list() });
 
@@ -86,7 +92,7 @@ export function NewResearchForm({
       question: initialQuestion,
       context: "",
       projectId: initialProjectId,
-      depth: "standard",
+      depth: initialDepth,
       audience: "general",
       language: "en",
       include: "",
@@ -96,12 +102,18 @@ export function NewResearchForm({
     },
   });
 
-  // The dashboard hands the question over in the URL; keep the textarea in sync once.
+  // The dashboard hands the question and depth over in the URL; keep the form in sync once.
   useEffect(() => {
     if (initialQuestion) setValue("question", initialQuestion);
   }, [initialQuestion, setValue]);
 
+  useEffect(() => {
+    setValue("depth", initialDepth);
+  }, [initialDepth, setValue]);
+
   const depth = watch("depth");
+  const question = watch("question");
+  const questionReady = (question ?? "").trim().length >= 3;
 
   const onSubmit = async (values: FormValues) => {
     setSubmitError(null);
@@ -121,6 +133,9 @@ export function NewResearchForm({
           max_iterations: values.maxIterations,
         },
       });
+      setSent(true);
+      // Hold the sent state for a beat so the click has a visible result.
+      await new Promise((resolve) => setTimeout(resolve, 420));
       router.push(`/research/${created.id}`);
     } catch (error) {
       setSubmitError(
@@ -130,204 +145,310 @@ export function NewResearchForm({
   };
 
   return (
-    <form onSubmit={handleSubmit(onSubmit)} className="grid gap-6 lg:grid-cols-[1.5fr_1fr]">
+    <form onSubmit={handleSubmit(onSubmit)} className="grid gap-6 lg:grid-cols-[1.55fr_1fr]">
       <div className="space-y-5">
-        {submitError ? (
-          <Alert tone="error" title="The job was not created">
-            {submitError}
-          </Alert>
-        ) : null}
+        <motion.div
+          initial={{ opacity: 0, y: 8 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.35, ease: EASE }}
+        >
+          {submitError ? (
+            <Alert tone="error" title="The job was not created" className="mb-4">
+              {submitError}
+            </Alert>
+          ) : null}
 
-        <Card>
-          <CardBody className="space-y-4 p-5">
-            <div>
-              <Label htmlFor="question" hint={`${watch("question")?.length ?? 0}/2000`}>
-                Research question
-              </Label>
-              <Textarea
-                id="question"
-                rows={4}
-                placeholder="What exactly should be researched?"
-                aria-invalid={Boolean(errors.question)}
-                {...register("question")}
-              />
-              <FieldError message={errors.question?.message} />
-              <FieldHint>One clear question works better than a list of unrelated topics.</FieldHint>
-            </div>
-
-            <div>
-              <Label htmlFor="context" hint="optional">
-                Background or constraints
-              </Label>
-              <Textarea
-                id="context"
-                rows={3}
-                placeholder="Who is the report for, and what should it focus on?"
-                {...register("context")}
-              />
-              <FieldError message={errors.context?.message} />
-            </div>
-
-            <div>
-              <Label htmlFor="projectId" hint="optional">
-                Project
-              </Label>
-              <Select id="projectId" {...register("projectId")}>
-                <option value="">No project</option>
-                {(projects.data?.items ?? []).map((project) => (
-                  <option key={project.id} value={project.id}>
-                    {project.name}
-                  </option>
-                ))}
-              </Select>
-            </div>
-          </CardBody>
-        </Card>
-
-        <Card>
-          <CardHeader>
-            <CardTitle>Research settings</CardTitle>
-          </CardHeader>
-          <CardBody className="space-y-5 p-5">
-            <fieldset>
-              <legend className="mb-2 text-sm font-medium text-ink">Depth</legend>
-              <div className="grid gap-2 sm:grid-cols-3">
-                {DEPTHS.map((option) => (
-                  <label
-                    key={option.value}
-                    className={cn(
-                      "cursor-pointer rounded-lg border px-3 py-2.5 transition-colors",
-                      depth === option.value
-                        ? "border-accent bg-accent-soft/60"
-                        : "border-line hover:border-line-strong",
-                    )}
-                  >
-                    <input type="radio" value={option.value} className="sr-only" {...register("depth")} />
-                    <span className="block text-sm font-medium text-ink">{option.label}</span>
-                    <span className="mt-0.5 block text-xs text-muted">{option.text}</span>
-                  </label>
-                ))}
-              </div>
-            </fieldset>
-
-            <div className="grid gap-4 sm:grid-cols-2">
+          <Card className="overflow-hidden">
+            <div className="flex items-center justify-between gap-3 border-b border-line px-5 py-4">
               <div>
-                <Label htmlFor="audience">Audience</Label>
-                <Select id="audience" {...register("audience")}>
-                  <option value="general">General reader</option>
-                  <option value="business">Business / decision maker</option>
-                  <option value="academic">Academic</option>
-                </Select>
+                <p className="text-sm font-medium text-ink">Research brief</p>
+                <p className="text-xs text-muted">One clear question works best</p>
               </div>
-              <div>
-                <Label htmlFor="language">Output language</Label>
-                <Select id="language" {...register("language")}>
-                  <option value="en">English</option>
-                  <option value="ur">Urdu</option>
-                  <option value="es">Spanish</option>
-                  <option value="fr">French</option>
-                  <option value="de">German</option>
-                  <option value="ar">Arabic</option>
-                </Select>
+              <div className="flex items-center gap-3">
+                <AnimatePresence initial={false}>
+                  {questionReady && !errors.question ? (
+                    <motion.span
+                      key="ready"
+                      className="inline-flex items-center gap-1 text-[11px] text-success"
+                      initial={{ opacity: 0, scale: 0.7 }}
+                      animate={{ opacity: 1, scale: 1 }}
+                      exit={{ opacity: 0, scale: 0.7 }}
+                      transition={{ duration: 0.18, ease: EASE }}
+                    >
+                      <Check className="size-3.5" aria-hidden />
+                      Ready
+                    </motion.span>
+                  ) : null}
+                </AnimatePresence>
+                <span className="font-mono text-[11px] text-faint tabular-nums">
+                  {question?.length ?? 0}/2000
+                </span>
               </div>
             </div>
-
-            <div>
-              <button
-                type="button"
-                onClick={() => setAdvancedOpen((open) => !open)}
-                aria-expanded={advancedOpen}
-                className="flex items-center gap-1.5 text-sm font-medium text-body hover:text-ink"
-              >
-                <ChevronDown
-                  className={cn("size-4 transition-transform", advancedOpen && "rotate-180")}
-                  aria-hidden
+            <CardBody className="space-y-5 p-5">
+              <div>
+                <Label htmlFor="question">Research question</Label>
+                <Textarea
+                  id="question"
+                  rows={4}
+                  placeholder="What exactly should be researched?"
+                  aria-invalid={Boolean(errors.question)}
+                  className="min-h-28 text-[0.95rem] leading-relaxed"
+                  {...register("question")}
                 />
-                Advanced settings
-              </button>
+                <FieldError message={errors.question?.message} />
+                <FieldHint>One clear question works better than a list of unrelated topics.</FieldHint>
+              </div>
 
-              {advancedOpen ? (
-                <div className="mt-4 space-y-4 rounded-lg border border-line bg-canvas/40 p-4">
-                  <div className="grid gap-4 sm:grid-cols-2">
-                    <div>
-                      <Label htmlFor="include" hint="optional">
-                        Prefer domains
-                      </Label>
-                      <Input id="include" placeholder="worldbank.org, unesco.org" {...register("include")} />
-                      <FieldHint>Comma separated. Others are still allowed.</FieldHint>
-                    </div>
-                    <div>
-                      <Label htmlFor="exclude" hint="optional">
-                        Exclude domains
-                      </Label>
-                      <Input id="exclude" placeholder="pinterest.com" {...register("exclude")} />
-                      <FieldHint>Never searched or fetched.</FieldHint>
-                    </div>
-                  </div>
-                  <div className="grid gap-4 sm:grid-cols-2">
-                    <div>
-                      <Label htmlFor="maxSources">Max sources</Label>
-                      <Input id="maxSources" type="number" min={1} max={50} {...register("maxSources")} />
-                      <FieldError message={errors.maxSources?.message} />
-                    </div>
-                    <div>
-                      <Label htmlFor="maxIterations">Coverage rounds</Label>
-                      <Input
-                        id="maxIterations"
-                        type="number"
-                        min={1}
-                        max={5}
-                        {...register("maxIterations")}
-                      />
-                      <FieldError message={errors.maxIterations?.message} />
-                    </div>
-                  </div>
-                  <p className="text-xs text-muted">
-                    Reports are Markdown. PDF export is not available yet, so the format is fixed.
-                  </p>
+              <div>
+                <Label htmlFor="context" hint="optional">
+                  Background or constraints
+                </Label>
+                <Textarea
+                  id="context"
+                  rows={3}
+                  placeholder="Who is the report for, and what should it focus on?"
+                  {...register("context")}
+                />
+                <FieldError message={errors.context?.message} />
+              </div>
+
+              <div>
+                <Label htmlFor="projectId" hint="optional">
+                  Project
+                </Label>
+                <Select id="projectId" {...register("projectId")}>
+                  <option value="">No project</option>
+                  {(projects.data?.items ?? []).map((project) => (
+                    <option key={project.id} value={project.id}>
+                      {project.name}
+                    </option>
+                  ))}
+                </Select>
+              </div>
+            </CardBody>
+          </Card>
+        </motion.div>
+
+        <motion.div
+          initial={{ opacity: 0, y: 8 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.35, delay: 0.05, ease: EASE }}
+        >
+          <Card>
+            <CardHeader>
+              <CardTitle>Research settings</CardTitle>
+            </CardHeader>
+            <CardBody className="space-y-6 p-5">
+              <fieldset>
+                <legend className="mb-2.5 text-[13px] font-medium text-ink">Depth</legend>
+                <div className="grid gap-2.5 sm:grid-cols-3">
+                  {DEPTHS.map((option) => {
+                    const selected = depth === option.value;
+                    return (
+                      <label
+                        key={option.value}
+                        className={cn(
+                          "relative cursor-pointer rounded-lg border p-3.5 transition-colors duration-150",
+                          selected
+                            ? "border-accent/50 bg-accent-soft"
+                            : "border-line bg-surface-2 hover:border-line-strong",
+                        )}
+                      >
+                        <input type="radio" value={option.value} className="sr-only" {...register("depth")} />
+                        <div className="flex items-center justify-between">
+                          <span
+                            className={cn(
+                              "text-sm font-medium",
+                              selected ? "text-ink" : "text-body",
+                            )}
+                          >
+                            {option.label}
+                          </span>
+                          {selected ? (
+                            <Check className="size-3.5 text-accent" aria-hidden />
+                          ) : null}
+                        </div>
+                        <span className="mt-1 block text-xs leading-snug text-muted">
+                          {option.text}
+                        </span>
+                      </label>
+                    );
+                  })}
                 </div>
-              ) : null}
-            </div>
-          </CardBody>
-        </Card>
+              </fieldset>
 
-        <div className="flex items-center justify-end gap-3">
+              <div className="grid gap-4 sm:grid-cols-2">
+                <div>
+                  <Label htmlFor="audience">Audience</Label>
+                  <Select id="audience" {...register("audience")}>
+                    <option value="general">General reader</option>
+                    <option value="business">Business or decision maker</option>
+                    <option value="academic">Academic</option>
+                  </Select>
+                </div>
+                <div>
+                  <Label htmlFor="language">Output language</Label>
+                  <Select id="language" {...register("language")}>
+                    <option value="en">English</option>
+                    <option value="ur">Urdu</option>
+                    <option value="es">Spanish</option>
+                    <option value="fr">French</option>
+                    <option value="de">German</option>
+                    <option value="ar">Arabic</option>
+                  </Select>
+                </div>
+              </div>
+
+              <div className="border-t border-line pt-5">
+                <button
+                  type="button"
+                  onClick={() => setAdvancedOpen((open) => !open)}
+                  aria-expanded={advancedOpen}
+                  className="inline-flex items-center gap-2 text-sm font-medium text-body transition-colors duration-150 hover:text-ink"
+                >
+                  <ChevronDown
+                    className={cn(
+                      "size-4 text-muted transition-transform duration-200",
+                      advancedOpen && "rotate-180",
+                    )}
+                    aria-hidden
+                  />
+                  Advanced settings
+                </button>
+
+                <AnimatePresence initial={false}>
+                  {advancedOpen ? (
+                    <motion.div
+                      initial={{ opacity: 0, y: -4 }}
+                      animate={{ opacity: 1, y: 0 }}
+                      exit={{ opacity: 0, y: -4 }}
+                      transition={{ duration: 0.18, ease: EASE }}
+                    >
+                      <div className="mt-4 space-y-4 rounded-lg border border-line bg-canvas p-4">
+                        <div className="grid gap-4 sm:grid-cols-2">
+                          <div>
+                            <Label htmlFor="include" hint="optional">
+                              Prefer domains
+                            </Label>
+                            <Input id="include" placeholder="worldbank.org, unesco.org" {...register("include")} />
+                            <FieldHint>Comma separated. Others are still allowed.</FieldHint>
+                          </div>
+                          <div>
+                            <Label htmlFor="exclude" hint="optional">
+                              Exclude domains
+                            </Label>
+                            <Input id="exclude" placeholder="pinterest.com" {...register("exclude")} />
+                            <FieldHint>Never searched or fetched.</FieldHint>
+                          </div>
+                        </div>
+                        <div className="grid gap-4 sm:grid-cols-2">
+                          <div>
+                            <Label htmlFor="maxSources">Max sources</Label>
+                            <Input id="maxSources" type="number" min={1} max={50} {...register("maxSources")} />
+                            <FieldError message={errors.maxSources?.message} />
+                          </div>
+                          <div>
+                            <Label htmlFor="maxIterations">Coverage rounds</Label>
+                            <Input
+                              id="maxIterations"
+                              type="number"
+                              min={1}
+                              max={5}
+                              {...register("maxIterations")}
+                            />
+                            <FieldError message={errors.maxIterations?.message} />
+                          </div>
+                        </div>
+                        <p className="flex items-start gap-1.5 text-xs text-muted">
+                          <Info className="mt-0.5 size-3.5 shrink-0" aria-hidden />
+                          Reports are Markdown. PDF export is not available yet, so the format is fixed.
+                        </p>
+                      </div>
+                    </motion.div>
+                  ) : null}
+                </AnimatePresence>
+              </div>
+            </CardBody>
+          </Card>
+        </motion.div>
+
+        <motion.div
+          initial={{ opacity: 0, y: 8 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.35, delay: 0.1, ease: EASE }}
+          className="flex items-center justify-end gap-3"
+        >
           <Button type="button" variant="ghost" onClick={() => router.back()} disabled={isSubmitting}>
             Cancel
           </Button>
-          <Button type="submit" size="lg" loading={isSubmitting}>
-            {isSubmitting ? "Starting…" : "Start research"}
+          <Button type="submit" size="lg" loading={isSubmitting && !sent} className="min-w-[10rem]">
+            <AnimatePresence mode="wait" initial={false}>
+              <motion.span
+                key={sent ? "sent" : isSubmitting ? "starting" : "idle"}
+                className="inline-flex items-center gap-2"
+                initial={{ opacity: 0, y: 4 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0, y: -4 }}
+                transition={{ duration: 0.16, ease: EASE }}
+              >
+                {sent ? "Research started" : isSubmitting ? "Starting…" : "Start research"}
+                {sent ? (
+                  <Check className="size-4" aria-hidden />
+                ) : !isSubmitting ? (
+                  <ArrowRight className="size-4" aria-hidden />
+                ) : null}
+              </motion.span>
+            </AnimatePresence>
           </Button>
-        </div>
+        </motion.div>
       </div>
 
       <aside className="space-y-4">
-        <Card>
-          <CardHeader>
-            <CardTitle>What will happen</CardTitle>
-          </CardHeader>
-          <CardBody className="p-5">
-            <ol className="space-y-3">
-              {PROCESS.map((step, index) => (
-                <li key={step} className="flex gap-3 text-sm">
-                  <span className="mt-0.5 flex size-5 shrink-0 items-center justify-center rounded-full bg-canvas text-[0.7rem] font-semibold text-muted">
-                    {index + 1}
-                  </span>
-                  <span className="leading-relaxed text-body">{step}</span>
-                </li>
-              ))}
-            </ol>
-          </CardBody>
-        </Card>
+        <motion.div
+          initial={{ opacity: 0, y: 8 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.35, delay: 0.08, ease: EASE }}
+        >
+          <Card>
+            <CardHeader>
+              <CardTitle>What will happen</CardTitle>
+            </CardHeader>
+            <CardBody className="p-5">
+              <ol className="relative space-y-4">
+                <span
+                  className="absolute top-3 bottom-3 left-[11px] w-px bg-line"
+                  aria-hidden
+                />
+                {PROCESS.map((step, index) => (
+                  <li key={step} className="relative flex gap-3 text-sm">
+                    <span className="relative z-10 flex size-6 shrink-0 items-center justify-center rounded-full border border-line bg-surface-2 font-mono text-[10px] text-muted tabular-nums">
+                      {index + 1}
+                    </span>
+                    <span className="pt-0.5 leading-relaxed text-body">{step}</span>
+                  </li>
+                ))}
+              </ol>
+            </CardBody>
+          </Card>
+        </motion.div>
 
-        <div className="rounded-card border border-line bg-canvas/50 p-4 text-xs leading-relaxed text-muted">
-          <p className="font-medium text-body">Honest limits</p>
-          <p className="mt-1">
+        <motion.div
+          initial={{ opacity: 0, y: 8 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.35, delay: 0.12, ease: EASE }}
+          className="rounded-card border border-line bg-surface p-4 text-xs leading-relaxed text-muted"
+        >
+          <p className="flex items-center gap-2 text-[13px] font-medium text-ink">
+            <Info className="size-3.5 text-muted" aria-hidden />
+            Honest limits
+          </p>
+          <p className="mt-1.5">
             Results depend on what the web search returns and what each page allows us to read.
             Paywalled or blocked pages are skipped, and the report says when a point is not
             established by the sources.
           </p>
-        </div>
+        </motion.div>
       </aside>
     </form>
   );

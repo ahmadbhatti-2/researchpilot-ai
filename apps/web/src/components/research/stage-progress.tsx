@@ -1,13 +1,14 @@
 // Shows which pipeline stage is running and which finished.
 // Stages are shown instead of a percentage no one can compute honestly.
 
-import { Check, Circle, Dot } from "lucide-react";
+import { motion } from "motion/react";
+import { Check } from "lucide-react";
 
 import type { JobStatus } from "@/lib/api/types";
 import { cn } from "@/lib/utils/cn";
 import { stageLabel } from "@/lib/utils/format";
 
-const STAGES = [
+export const STAGES = [
   "plan_research",
   "parallel_search",
   "fetch_and_extract",
@@ -20,6 +21,14 @@ const STAGES = [
   "validate_final_report",
   "persist_report",
 ];
+
+/** Position through the pipeline as a percentage, based on the current stage. */
+export function stageProgressPercent(stage: string | null, status: JobStatus): number {
+  if (status === "completed") return 100;
+  const index = stage ? STAGES.indexOf(stage) : -1;
+  if (index < 0) return 0;
+  return Math.round(((index + 1) / STAGES.length) * 100);
+}
 
 /**
  * Shows which pipeline stage is running and which are already finished.
@@ -36,45 +45,49 @@ export function StageProgress({ stage, status }: { stage: string | null; status:
         const done = finished || index < currentIndex;
         const active = item === stage && status === "running";
         return (
-          <li key={item} className="relative flex gap-3 pb-3 last:pb-0">
+          <motion.li
+            key={item}
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            transition={{ duration: 0.3, delay: Math.min(index, 6) * 0.04, ease: [0.22, 1, 0.36, 1] }}
+            className="relative flex gap-3 pb-3 last:pb-0"
+          >
             {index < STAGES.length - 1 ? (
               <span
                 className={cn(
                   "absolute top-5 left-[7px] h-[calc(100%-12px)] w-px",
-                  done ? "bg-success/40" : "bg-line",
+                  done ? "bg-line-strong" : "bg-line",
                 )}
                 aria-hidden
               />
             ) : null}
             <span className="relative z-10 mt-1" aria-hidden>
               {done ? (
-                <span className="flex size-3.5 items-center justify-center rounded-full bg-success text-white">
+                <span className="flex size-3.5 items-center justify-center rounded-full border border-line-strong bg-surface-2 text-muted">
                   <Check className="size-2.5" />
                 </span>
               ) : active ? (
-                <span className="flex size-3.5 items-center justify-center rounded-full border-2 border-accent bg-surface">
-                  <span className="size-1.5 animate-pulse rounded-full bg-accent" />
+                <span className="flex size-3.5 items-center justify-center rounded-full border border-accent bg-accent-soft">
+                  <span className="size-1.5 rounded-full bg-accent" />
                 </span>
-              ) : index === currentIndex + 1 && status === "running" ? (
-                <Circle className="size-3.5 text-line-strong" />
               ) : (
-                <Dot className="size-3.5 text-line-strong" />
+                <span className="flex size-3.5 items-center justify-center">
+                  <span className="size-2 rounded-full border border-line-strong" />
+                </span>
               )}
             </span>
             <div className="min-w-0">
               <p
                 className={cn(
-                  "text-sm",
+                  "text-sm transition-colors duration-200",
                   active ? "font-medium text-ink" : done ? "text-body" : "text-faint",
                 )}
               >
                 {stageLabel(item)}
               </p>
-              {active ? (
-                <p className="text-xs text-muted">Working on this stage now</p>
-              ) : null}
+              {active ? <p className="text-xs text-accent">Working on this stage now</p> : null}
             </div>
-          </li>
+          </motion.li>
         );
       })}
     </ol>
