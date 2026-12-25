@@ -37,3 +37,6 @@ next-env.d.ts
 
 # Vendored third-party skills repo: it has its own .git history, so it is not part of this project.
 ECC/
+
+# Local planning notes
+deep research agent.txt
